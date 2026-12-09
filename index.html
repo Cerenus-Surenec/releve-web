@@ -105,10 +105,11 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
 (function () {
   'use strict';
 
-  // ——— Liens des magasins (à remplir quand ils existeront) ———
-  // iPhone : l'adresse de la fiche App Store, sinon le lien public TestFlight pendant les tests.
-  var APP_STORE = null;   // ex. 'https://apps.apple.com/ca/app/releve/id0000000000'
-  var TESTFLIGHT = 'https://testflight.apple.com/join/FWaf3JB4';  // lien public du pilote (15 places), 5 nov. 2026
+  // ——— Liens des magasins ———
+  // iPhone : la fiche App Store (sortie publique du 9 décembre 2026, Canada seulement).
+  // Un iPhone n'est plus jamais envoyé vers TestFlight : le lien public du pilote (15 places) ne sert plus de lien.
+  var APP_STORE = 'https://apps.apple.com/ca/app/id6830324946';  // identifiant Apple de l'app : 6830324946
+  var TESTFLIGHT = null;  // l'ancien lien public du pilote est retiré (9 déc. 2026)
   var PLAY = 'https://play.google.com/store/apps/details?id=com.freeed.releve';
 
   // Même alphabet que les codes du serveur : ni I, L, O, 0 ni 1 (trop faciles à confondre).
@@ -160,7 +161,7 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
 
   var lien = null;
   if (iphone) {
-    lien = APP_STORE || TESTFLIGHT;
+    lien = APP_STORE; // jamais TestFlight
     if (APP_STORE) bouton.textContent = 'Installer depuis l’App Store';
     else if (TESTFLIGHT) bouton.textContent = 'Installer avec TestFlight';
   } else if (android) {
