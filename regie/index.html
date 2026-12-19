@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<!--
+  La régie de « Relève · La Soirée des lanternes » : la page que Frédérick ouvre dans Safari, sur son Mac, à côté
+  d'OBS, pour mener une soirée. Privée : elle ne fait rien sans le code maître, tapé chaque fois.
+  Aucune ressource externe, aucun traceur, aucun secret ; rien n'est gardé dans le navigateur (ni stockage, ni témoin).
+  Seule la connexion à la base (l'API de Supabase, sa clé publiable) sort de la page.
+-->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src https://*.supabase.co http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<title>Relève · Régie</title>
+<link rel="icon" href="../icone.png">
+<style>
+  :root {
+    --fond: #0B1430;          /* marine de Relève */
+    --carte: #141F44;
+    --carte-2: #1B2856;
+    --ligne: #2A3A70;
+    --texte: #F3F0E8;
+    --doux: #B9C0DA;
+    --or: #F2B93E;
+    --or-fonce: #2B1D00;
+    --vert: #8FE3B6;
+    --rouge-doux: #FF9B92;
+    --barre: #7E8CC7;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--fond); color: var(--texte); }
+  body {
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+    min-width: 680px;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+  [hidden] { display: none !important; }
+  .petit { font-size: 14px; color: var(--doux); }
+  .chiffres { font-variant-numeric: tabular-nums; }
+
+  /* La barre du haut */
+  .barre {
+    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px;
+    padding: 12px 18px; border-bottom: 1px solid var(--ligne); background: #0E1838;
+  }
+  .marque { font-size: 13px; letter-spacing: .12em; font-weight: 700; color: var(--or); }
+  #titre-soiree { font-size: 17px; font-weight: 600; margin-top: 2px; }
+  #titre-soiree sup { font-size: .65em; }
+  .horloge-zone { text-align: center; }
+  #horloge { font-size: 44px; font-weight: 700; line-height: 1; letter-spacing: .02em; }
+  #sous-horloge { font-size: 13px; color: var(--doux); margin-top: 4px; }
+  #salle { justify-self: end; text-align: right; font-size: 17px; }
+  #salle strong { font-size: 24px; }
+  .pastille-hors {
+    display: inline-block; border: 1px solid var(--ligne); border-radius: 999px; padding: 4px 12px; color: var(--doux);
+  }
+
+  /* Les bandes */
+  .bande { margin: 12px 18px 0; padding: 12px 16px; border-radius: 12px; }
+  #bande-archive { background: #2A2350; border: 1px solid #5B4FA0; }
+  #bande-archive strong { display: block; font-size: 17px; }
+  #bande-reseau { background: #3A1F22; border: 1px solid var(--rouge-doux); color: #FFE3E0; }
+  #bande-session { background: var(--carte-2); border: 1px solid var(--ligne); }
+
+  /* La connexion */
+  #connexion { max-width: 460px; margin: 48px auto; padding: 24px; background: var(--carte); border-radius: 16px; }
+  #connexion h1 { margin: 0 0 16px; font-size: 22px; }
+  label { display: block; font-weight: 600; margin-bottom: 6px; }
+  input[type=password], input[type=text] {
+    width: 100%; min-height: 48px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--ligne);
+    background: #0B1430; color: var(--texte);
+  }
+  .message { min-height: 22px; margin-top: 10px; }
+  .message.erreur { color: var(--rouge-doux); }
+  .message.ok { color: var(--vert); }
+
+  /* La régie */
+  #regie { display: grid; grid-template-columns: minmax(0, 1fr) 250px; gap: 18px; padding: 16px 18px 40px; }
+  .carte { background: var(--carte); border-radius: 16px; padding: 18px; }
+  .titre-section { font-size: 13px; letter-spacing: .1em; font-weight: 700; color: var(--doux); margin: 0 0 10px; }
+
+  /* Le gros bouton : un seul, toujours au même endroit */
+  .gros-bouton-zone { margin-top: 16px; }
+  #gros-bouton {
+    width: 100%; min-height: 76px; border: 0; border-radius: 16px; background: var(--or); color: var(--or-fonce);
+    font-size: 26px; font-weight: 800;
+  }
+  #gros-bouton:disabled { background: #3B3A4A; color: #C9C6D6; }
+  #aide-bouton { margin-top: 8px; text-align: center; color: var(--doux); min-height: 22px; }
+  #message-geste { min-height: 24px; margin-top: 6px; text-align: center; font-weight: 600; }
+  #message-geste.erreur { color: var(--rouge-doux); }
+  #message-geste.ok { color: var(--vert); }
+
+  /* La préparation */
+  .etapes { list-style: none; margin: 0; padding: 0; }
+  .etapes > li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; padding: 12px 0; border-top: 1px solid var(--ligne); }
+  .etapes > li:first-child { border-top: 0; }
+  .rond {
+    width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+    background: var(--carte-2); color: var(--doux);
+  }
+  .rond.fait { background: var(--vert); color: #0B1430; }
+  .etape-titre { font-weight: 700; }
+  .etat-etape { align-self: center; color: var(--vert); font-weight: 600; }
+  .cle-champs { display: grid; gap: 8px; margin-top: 10px; }
+  .bouton-second {
+    min-height: 48px; padding: 8px 16px; border-radius: 12px; border: 1px solid var(--ligne); background: var(--carte-2);
+    color: var(--texte); font-weight: 600;
+  }
+  .bouton-second:disabled { opacity: .55; }
+  .fichier { display: inline-flex; align-items: center; gap: 8px; }
+  .fichier input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .fichier span {
+    display: inline-flex; align-items: center; min-height: 48px; padding: 8px 16px; border-radius: 12px;
+    border: 1px dashed var(--doux); cursor: pointer; font-weight: 600;
+  }
+  .fichier input:focus-visible + span { outline: 3px solid var(--or); outline-offset: 2px; }
+  .ce-soir { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--ligne); }
+
+  /* La première phrase */
+  .phrase { font-size: 24px; font-weight: 700; margin: 6px 0 10px; }
+
+  /* La question */
+  .tete-question { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .tete-question h2 { margin: 0; font-size: 20px; }
+  .statut-question { font-size: 13px; letter-spacing: .1em; font-weight: 700; color: var(--or); }
+  .texte-question { font-size: 24px; font-weight: 700; margin: 12px 0; }
+  .choix { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .choix li {
+    display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px;
+    border-radius: 12px; background: var(--carte-2); border: 2px solid transparent;
+  }
+  .choix li.bonne { border-color: var(--vert); }
+  .lettre { font-weight: 800; color: var(--doux); }
+  .nom-choix { font-size: 19px; font-weight: 600; }
+  .etiquette-bonne { display: block; font-size: 13px; font-weight: 700; color: var(--vert); }
+  .pourcent { font-size: 22px; font-weight: 800; text-align: right; }
+  .pourcent small { display: block; font-size: 13px; font-weight: 500; color: var(--doux); }
+  .grand-chiffre { font-size: 120px; font-weight: 800; line-height: 1; text-align: center; color: var(--or); margin: 6px 0; }
+  .grand-chiffre.lis { font-size: 88px; }
+  .decompte { display: flex; align-items: baseline; gap: 12px; margin: 10px 0; }
+  .decompte strong { font-size: 72px; line-height: 1; }
+  .decompte strong.fin { color: var(--rouge-doux); }
+  .nombre-passent { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--carte-2); }
+  .nombre-passent .n { font-size: 54px; font-weight: 800; line-height: 1; }
+  .nombre-passent.final { border: 2px solid var(--vert); }
+  .nombre-passent .etiquette { font-weight: 800; letter-spacing: .08em; }
+  .nombre-passent.final .etiquette { color: var(--vert); }
+  .nombre-passent.provisoire .etiquette { color: var(--or); }
+
+  /* La colonne de droite */
+  .colonne-droite { display: flex; flex-direction: column; gap: 14px; }
+  #liste-questions { list-style: none; margin: 0; padding: 0; }
+  #liste-questions li {
+    display: grid; grid-template-columns: 26px 1fr 18px; gap: 6px; align-items: center; padding: 5px 0;
+    font-size: 14px; color: var(--doux);
+  }
+  #liste-questions li .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #liste-questions li.courante { color: var(--texte); font-weight: 700; }
+  #liste-questions li .m { color: var(--vert); text-align: center; }
+  #liste-questions li.courante .m { color: var(--or); }
+  .gestes-rares { display: grid; gap: 8px; }
+  .gestes-rares button { width: 100%; }
+  .terminer-zone { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--ligne); }
+  #terminer {
+    width: 100%; min-height: 52px; border-radius: 12px; background: transparent; color: var(--rouge-doux);
+    border: 2px solid var(--rouge-doux); font-weight: 700;
+  }
+
+  /* La confirmation de « Terminer » */
+  dialog {
+    max-width: 520px; border: 1px solid var(--ligne); border-radius: 18px; background: var(--carte); color: var(--texte);
+    padding: 22px;
+  }
+  dialog::backdrop { background: rgba(4, 8, 22, .72); }
+  dialog h2 { margin: 0 0 10px; }
+  .boutons-dialogue { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  #continuer { min-height: 52px; border: 0; border-radius: 12px; background: var(--or); color: var(--or-fonce); font-weight: 800; }
+  #confirmer {
+    min-height: 52px; border-radius: 12px; background: transparent; color: var(--rouge-doux); border: 2px solid var(--rouge-doux);
+    font-weight: 700;
+  }
+
+  /* Le rapport */
+  #zone-rapport { margin-top: 18px; }
+  .ligne-rapport { margin: 4px 0; }
+  .graphique { margin: 8px 0 4px; }
+  .graphique svg { display: block; width: 100%; height: auto; }
+  .graphique rect.b { fill: var(--barre); }
+  .graphique rect.b.max { fill: var(--vert); }
+  .graphique rect.cible { fill: transparent; }
+  .graphique rect.cible:hover + rect.b, .graphique rect.b:hover { fill: var(--or); }
+  table.questions { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
+  table.questions th, table.questions td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--ligne); vertical-align: top; }
+  table.questions th { color: var(--doux); font-weight: 600; }
+</style>
+</head>
+<body>
+<header class="barre">
+  <div>
+    <div class="marque" id="marque">RELÈVE · RÉGIE</div>
+    <div id="titre-soiree"></div>
+  </div>
+  <div class="horloge-zone">
+    <div id="horloge" class="chiffres" aria-live="off">--:--:--</div>
+    <div id="sous-horloge"></div>
+  </div>
+  <div id="salle" class="chiffres"></div>
+</header>
+
+<div id="bande-archive" class="bande" hidden role="status"><strong id="archive-titre"></strong><span id="archive-texte"></span></div>
+<div id="bande-session" class="bande" hidden role="status"></div>
+<div id="bande-reseau" class="bande" hidden role="alert"></div>
+
+<main>
+  <section id="connexion" hidden>
+    <h1 id="connexion-titre"></h1>
+    <form id="form-connexion" autocomplete="off">
+      <label for="code-maitre" id="label-code"></label>
+      <input id="code-maitre" name="regie-code" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+      <p class="petit" id="aide-code"></p>
+      <button id="ouvrir-session" class="bouton-second" type="submit"></button>
+      <div id="message-connexion" class="message" role="status"></div>
+    </form>
+  </section>
+
+  <section id="regie" hidden>
+    <div class="colonne-principale">
+      <!-- Préparer la soirée (30i-1, 35c-3) -->
+      <div id="prep" class="carte" hidden>
+        <p class="titre-section" id="prep-titre"></p>
+        <ol class="etapes">
+          <li>
+            <span class="rond fait">✓</span>
+            <div><div class="etape-titre" id="prep-code-titre"></div><div class="petit" id="prep-code-texte"></div></div>
+            <span class="etat-etape" id="prep-code-etat"></span>
+          </li>
+          <li>
+            <span class="rond" id="prep-q-rond">2</span>
+            <div><div class="etape-titre" id="prep-q-titre"></div><div class="petit" id="prep-q-texte"></div></div>
+            <span class="etat-etape" id="prep-q-etat"></span>
+          </li>
+          <li id="etape-cle">
+            <span class="rond" id="prep-cle-rond">3</span>
+            <div>
+              <div class="etape-titre" id="prep-cle-titre"></div>
+              <div class="petit" id="prep-cle-texte"></div>
+              <div class="cle-champs" id="cle-champs">
+                <label for="mux-lecture" id="label-lecture"></label>
+                <input id="mux-lecture" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <label for="mux-kid" id="label-kid"></label>
+                <input id="mux-kid" type="text" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <div>
+                  <label class="fichier"><input id="mux-fichier" type="file" accept=".pem,.key,.txt,text/plain"><span id="label-fichier"></span></label>
+                </div>
+                <div><button id="signer-cle" class="bouton-second" type="button"></button></div>
+                <div id="message-cle" class="message" role="status"></div>
+              </div>
+            </div>
+            <span class="etat-etape" id="prep-cle-etat"></span>
+          </li>
+          <li>
+            <span class="rond" id="prep-h-rond">4</span>
+            <div><div class="etape-titre" id="prep-h-titre"></div><div class="petit" id="prep-h-texte"></div></div>
+            <span></span>
+          </li>
+        </ol>
+        <div class="ce-soir"><p class="titre-section" id="ce-soir-titre"></p><div id="ce-soir-ligne" class="chiffres"></div></div>
+      </div>
+
+      <!-- La salle : la première phrase (30i-2) -->
+      <div id="premiere" class="carte" hidden>
+        <p class="titre-section" id="premiere-titre"></p>
+        <p class="phrase" id="premiere-phrase"></p>
+        <p class="petit" id="premiere-aide"></p>
+        <p class="petit" id="premiere-cle"></p>
+      </div>
+
+      <!-- La question (33e-1 à 33e-5) -->
+      <div id="question" class="carte" hidden>
+        <div class="tete-question"><h2 id="q-titre"></h2><span class="statut-question" id="q-statut"></span></div>
+        <div id="q-rebours" hidden><div class="grand-chiffre chiffres" id="q-rebours-chiffre"></div><p class="petit" id="q-rebours-aide"></p></div>
+        <p class="texte-question" id="q-texte"></p>
+        <ul class="choix" id="q-choix"></ul>
+        <div id="q-decompte" hidden>
+          <div class="decompte"><strong class="chiffres" id="q-decompte-chiffre"></strong><span id="q-decompte-mots"></span></div>
+          <p class="petit" id="q-decompte-aide"></p>
+        </div>
+        <p id="q-reponses" class="petit chiffres"></p>
+        <div id="q-nombre" class="nombre-passent" hidden>
+          <div><span class="n chiffres" id="q-nombre-n"></span> <span id="q-nombre-mots"></span> <span class="etiquette" id="q-nombre-etiquette"></span></div>
+          <p class="petit" id="q-nombre-aide"></p>
+        </div>
+      </div>
+
+      <!-- Le moment des lanternes, puis la fin -->
+      <div id="fin" class="carte" hidden>
+        <p class="titre-section" id="fin-titre"></p>
+        <p class="phrase chiffres" id="fin-texte"></p>
+        <p class="petit" id="fin-aide"></p>
+      </div>
+
+      <div id="aucune" class="carte" hidden><p id="aucune-texte"></p></div>
+
+      <div class="gros-bouton-zone" id="gros-bouton-zone">
+        <button id="gros-bouton" type="button"></button>
+        <div id="aide-bouton" class="chiffres"></div>
+        <div id="message-geste" role="status"></div>
+      </div>
+
+      <div id="zone-rapport">
+        <button id="voir-rapport" class="bouton-second" type="button" hidden></button>
+        <div id="rapport" class="carte" hidden style="margin-top:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+            <p class="titre-section" id="rapport-titre" style="margin:0"></p>
+            <button id="copier-rapport" class="bouton-second" type="button"></button>
+          </div>
+          <div id="message-rapport" class="message ok" role="status"></div>
+          <div id="rapport-corps"></div>
+        </div>
+      </div>
+    </div>
+
+    <aside class="colonne-droite carte">
+      <p class="titre-section" id="titre-liste"></p>
+      <ol id="liste-questions"></ol>
+      <div class="gestes-rares">
+        <button id="pause" class="bouton-second" type="button" hidden></button>
+        <p class="petit" id="pause-aide" hidden></p>
+        <button id="decaler" class="bouton-second" type="button" hidden></button>
+        <p class="petit" id="decaler-aide" hidden></p>
+      </div>
+      <div class="terminer-zone" id="terminer-zone" hidden>
+        <button id="terminer" type="button"></button>
+      </div>
+    </aside>
+  </section>
+</main>
+
+<dialog id="dialogue-terminer" aria-labelledby="dlg-titre">
+  <h2 id="dlg-titre"></h2>
+  <p id="dlg-texte"></p>
+  <p class="petit" id="dlg-ensuite"></p>
+  <div class="boutons-dialogue">
+    <button id="continuer" type="button" autofocus></button>
+    <button id="confirmer" type="button"></button>
+  </div>
+  <p class="petit" id="dlg-echap"></p>
+</dialog>
+
+<script type="module" src="regie.js"></script>
+</body>
+</html>

@@ -1,0 +1,731 @@
+// La régie de « Relève · La Soirée des lanternes » : la logique, sans page.
+//
+// Tout ici est pur (aucune page, aucun appel réseau caché) : les formats d'heure de Québec, ce que dit le gros bouton,
+// le rappel d'archive SL-R3, la signature de la clé de lecture de Mux, le texte du rapport. La page (regie.js) s'en
+// sert, et les essais (essais/regie.test.mjs) le vérifient dans Node.
+//
+// Règles : aucun secret ici (ni code maître, ni clé de signature, ni identifiant Mux) ; rien n'est gardé dans le
+// navigateur ; l'heure du serveur fait foi ; jamais le nom, le logo ni les couleurs de l'employeur.
+
+export const FUSEAU = 'America/Toronto'; // l'heure de Québec (même fuseau, changements d'heure compris)
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les textes
+// ---------------------------------------------------------------------------------------------------------------
+
+// Les textes des maquettes (30i, 30j sans « J'ai fini de lire », 32b, 33e, 35c-3, 35c-4), mot pour mot.
+export const TEXTES_REGIE = {
+  marque: 'RELÈVE · RÉGIE',
+  soireeDu: '{n} soirée · {date}',
+  preparerLa: 'Préparer la {n} soirée',
+  horsOndes: 'Hors ondes',
+  heureServeur: 'heure du serveur',
+  commenceDans: 'la soirée commence dans {duree}',
+  tuCommencesDans: 'tu commences dans {duree}',
+  enDirectDepuis: 'en direct depuis {duree}',
+  salle: 'Salle :',
+  telephones: 'téléphones',
+  enJeu: '· en jeu :',
+  preparerLaSoiree: 'Préparer la soirée',
+  codeMaitre: 'Code maître',
+  sessionOuverte: 'Session ouverte jusqu’à {heure}.',
+  fait: 'Fait',
+  questionsDeCeSoir: 'Les 12 questions de ce soir',
+  lesQuestions: 'Les 12 questions',
+  pretes: 'prêtes ✓',
+  clesTitre: 'Les clés de la vidéo',
+  clesTexte: 'Pour que seuls les codes actifs voient la vidéo. Ton fichier de clé reste sur ton Mac.',
+  choisirFichier: 'Choisir le fichier de la clé',
+  cleLecture: 'La clé de lecture de la vidéo',
+  aPreparerLeJourMeme: 'à préparer le jour même',
+  lHeure: 'L’heure',
+  heureEtSalle: '{date}, {heure} (salle à {salle})',
+  ceSoir: 'CE SOIR',
+  ceSoirLigne: '{preparer} préparer · {salle} la salle ouvre · {debut} tu commences à parler · environ {fin} « Terminer ».',
+  premierePhraseTitre: 'TA PREMIÈRE PHRASE, À {hms}',
+  premierePhrase: '« Bonsoir tout le monde, et bienvenue à la {n} Soirée des lanternes ! »',
+  commenceAParler: 'À {hms} à cette horloge, commence à parler.',
+  disponibleA: 'Disponible à {hms}.',
+  questionNSur: 'Question {r} sur {n}',
+  preteALire: 'PRÊTE À LIRE',
+  lueA: 'LUE À {hms}',
+  terminee: 'TERMINÉE',
+  lis: 'Lis !',
+  lisExplication: 'Au « Lis ! », lis la question à voix haute. Les chauffeurs ne voient jamais ce compte à rebours.',
+  secondesDepuis: 'secondes, depuis ton « Lis ! »',
+  aZero: 'À 0, dis « C’est terminé ! », puis la bonne réponse. Tu as le temps de faire durer le suspense.',
+  bonneReponse: '✓ Bonne réponse',
+  reponsesSur: 'Réponses : {r} sur {n}',
+  passentA: 'passent à la question {r}',
+  provisoire: 'PROVISOIRE',
+  final: 'FINAL',
+  tuPeuxLAnnoncer: 'Tu peux l’annoncer.',
+  sansFaute: 'sans-faute',
+  annonceLe: 'Annonce-le.',
+  questionSuivante: 'Question suivante',
+  lesNQuestions: 'LES 12 QUESTIONS',
+  pause: 'Pause',
+  reprendre: 'Reprendre',
+  pauseJusquAuLis: '« Pause » est possible jusqu’au « Lis ! » ; après, la question est lancée.',
+  decaler: 'Décaler de 1 min',
+  avantSeulement: 'Avant {hms} seulement.',
+  terminerBouton: 'Terminer la soirée…',
+  terminerTitre: 'Terminer la soirée pour tout le monde ?',
+  continuer: 'Continuer la soirée',
+  terminerConfirmer: 'Terminer la soirée',
+  echap: 'Touche Échap = « Continuer la soirée ».',
+  terminerADroite: 'Terminer, c’est à droite',
+  disAuRevoir: 'Dis au revoir, puis « Terminer la soirée ».',
+  rappelOBS: 'Rappel : arrêter le streaming dans OBS (sinon Mux continue de compter).',
+  // SL-R3, approuvé mot pour mot (19 déc. 2026, 2 h 45).
+  archiveUne: 'Soirée {a} : à archiver',
+  archiveDeux: 'Soirées {a} et {b} : à archiver',
+  archiveAvant: 'Après la fin des résultats ({quand}), dans le SQL Editor.',
+  archiveApresUne: 'Les résultats sont finis : tu peux l’archiver maintenant, dans le SQL Editor.',
+  archiveApresPlusieurs: 'Les résultats sont finis : tu peux les archiver maintenant, dans le SQL Editor.',
+};
+
+// Les textes qui n'existent dans aucune maquette : écrits ici, PROVISOIRES, à faire approuver par Frédérick (liste dans
+// la passation, claude/passation-soiree-regie.md).
+export const TEXTES_REGIE_PROVISOIRES = {
+  pasReliee: 'La régie n’est pas encore reliée à une base.',
+  connexionTitre: 'Ouvrir la régie',
+  ouvrirSession: 'Ouvrir la session',
+  codeMaitreAide: 'Tape-le chaque fois : la page ne le garde jamais.',
+  codeRefuse: 'Code maître refusé.',
+  tropDEssais: 'Trop d’essais : attends 15 minutes avant de réessayer.',
+  sessionFinie: 'Ta session est finie : retape le code maître.',
+  sessionBientot: 'Ta session finit à {heure}.',
+  aucuneSoiree: 'Aucune soirée prévue pour l’instant.',
+  chargement: 'Lecture du tableau…',
+  ouvrirSalle: 'Ouvrir la salle',
+  commencer: 'Commencer',
+  questionsNombre: '{n} sur 12',
+  cleChamps: 'Identifiant de lecture (Mux)',
+  cleKid: 'Identifiant de la clé de signature (Mux)',
+  cleSigner: 'Signer et déposer la clé',
+  cleDeposee: 'Clé déposée · valide jusqu’à {heure}.',
+  cleAucune: 'Aucune clé déposée.',
+  cleOubliee: 'La page a oublié ta clé de signature : elle n’a jamais quitté ton Mac.',
+  cleFichierChoisi: 'Fichier choisi : la clé reste dans cette page, jamais envoyée.',
+  cleIllisible: 'Ce fichier n’est pas une clé de signature RSA.',
+  cleChampsManquants: 'Remplis l’identifiant de lecture et l’identifiant de la clé.',
+  cleTropTot: 'Trop tôt : la clé se prépare le jour même, au plus 12 h avant la fin de la soirée.',
+  cleRefusee: 'La base a refusé la clé.',
+  disponibleQuandFinal: 'Disponible quand le nombre est final.',
+  enPause: 'En pause',
+  pauseActive: 'La soirée est en pause : « Reprendre » à droite.',
+  attenteDerniers: 'On attend encore les derniers chauffeurs (les réseaux lents).',
+  terminerTexte: 'Les chauffeurs voient leur résultat, puis les cinq lanternes s’allument : c’est le moment des lanternes, la vidéo continue. On ne peut pas revenir en arrière.',
+  terminerEnsuite: 'Après le moment des lanternes : arrête le streaming dans OBS.',
+  momentLanternes: 'Le moment des lanternes',
+  encore: 'Encore {duree}.',
+  soireeTerminee: 'La soirée est terminée.',
+  voirRapport: 'Voir le rapport',
+  copierRapport: 'Copier le rapport',
+  rapportCopie: 'Rapport copié.',
+  rapportTitre: 'Le rapport de la {n} soirée',
+  rapportArchive: 'Rapport gardé (soirée archivée).',
+  reseauTousse: 'Le réseau ne répond pas : le tableau date de {duree}. On réessaie.',
+  gesteIncertain: 'Pas de réponse du serveur : on relit le tableau avant tout.',
+  gestePasse: 'C’est fait (le serveur l’avait bien reçu).',
+  gesteNonPasse: 'Le geste n’est pas passé. Tu peux réessayer.',
+  refus: {
+    trop_tot: 'Trop tôt : la question d’avant n’est pas encore fermée.',
+    etat_invalide: 'Ce geste n’est pas possible maintenant (la soirée est {etat}).',
+    plus_de_question: 'Il n’y a plus de question.',
+    inconnue: 'Cette soirée n’existe pas.',
+    geste_invalide: 'Ce geste n’existe pas.',
+    session_refusee: 'Ta session est finie : retape le code maître.',
+    trop_de_tentatives: 'Trop d’essais : attends quelques minutes.',
+  },
+  etats: { prevue: 'prévue', salle: 'en salle', en_cours: 'en cours', pause: 'en pause', terminee: 'terminée' },
+  lesNQuestions: 'LES {n} QUESTIONS',
+  archivePlusieurs: 'Soirées {liste} : à archiver',
+  quandAutreJour: '{date}, {heure}',
+  rapport: {
+    participants: 'Participants',
+    presentsParMinute: 'Présents par minute',
+    maximum: 'Maximum',
+    minimum: 'Minimum',
+    moyenne: 'Moyenne',
+    a: 'à',
+    arrivees: 'Arrivées avant le début',
+    enRetard: 'En retard (spectateurs)',
+    tempsEnLigne: 'Temps en ligne',
+    mediane: 'médiane',
+    moinsDe5: 'moins de 5 min',
+    de5a15: 'de 5 à 15 min',
+    plusDe15: 'plus de 15 min',
+    touteLaSoiree: 'toute la soirée',
+    departs: 'Départs pendant la soirée',
+    avantQ1: 'avant la question 1',
+    apresQ: 'pendant la question {r}',
+    questions: 'Les questions',
+    reponses: 'réponses',
+    passent: 'passent',
+    elimines: 'éliminés',
+    mauvaise: 'mauvaise réponse',
+    sansReponse: 'sans réponse',
+    temps: 'temps',
+    plusRapide: 'plus rapide',
+    sansFaute: 'Sans-faute',
+    participations: 'Participations',
+    soireeN: '{n} soirée',
+    inconnu: 'inconnu',
+    horaire: 'Salle {salle} · début {debut} · « Terminer » {fin} · fin du moment des lanternes {devoilement}',
+    rien: '—',
+  },
+};
+
+/** Remplace {cle} par sa valeur. */
+export function remplir(texte, valeurs = {}) {
+  return texte.replace(/\{(\w+)\}/g, (tout, cle) => (cle in valeurs ? String(valeurs[cle]) : tout));
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les heures (toujours celles de Québec)
+// ---------------------------------------------------------------------------------------------------------------
+
+const formatParties = new Intl.DateTimeFormat('fr-CA', {
+  timeZone: FUSEAU, year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+const formatJour = new Intl.DateTimeFormat('fr-CA', { timeZone: FUSEAU, weekday: 'long', day: 'numeric', month: 'long' });
+
+/** Les parties d'une heure, à Québec. */
+export function partiesQuebec(date) {
+  const p = {};
+  for (const { type, value } of formatParties.formatToParts(new Date(date))) p[type] = value;
+  return {
+    annee: Number(p.year), mois: Number(p.month), jour: Number(p.day),
+    heure: Number(p.hour) % 24, minute: Number(p.minute), seconde: Number(p.second),
+    cleJour: `${p.year}-${p.month}-${p.day}`,
+  };
+}
+
+const deux = (n) => String(n).padStart(2, '0');
+
+/** « 20:41:12 » (la grande horloge). */
+export function horloge(date) {
+  const p = partiesQuebec(date);
+  return `${deux(p.heure)}:${deux(p.minute)}:${deux(p.seconde)}`;
+}
+
+/** « 20:55 » */
+export function heureMinute(date) {
+  const p = partiesQuebec(date);
+  return `${deux(p.heure)}:${deux(p.minute)}`;
+}
+
+/** « 21 h », « 20 h 55 », « 0 h 41 » (espaces insécables). */
+export function heureCourte(date) {
+  const p = partiesQuebec(date);
+  return p.minute === 0 ? `${p.heure}\u00a0h` : `${p.heure}\u00a0h\u00a0${deux(p.minute)}`;
+}
+
+/** « dimanche 14 février » */
+export function dateLongue(date) {
+  return formatJour.format(new Date(date));
+}
+
+/** « 18 min 48 s », « 1 min 20 s », « 48 s », « 1 h 2 min » ; jamais négatif. */
+export function duree(ms) {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const r = s % 60;
+  if (h > 0) return `${h}\u00a0h\u00a0${m}\u00a0min`;
+  if (m > 0) return `${m}\u00a0min\u00a0${r}\u00a0s`;
+  return `${r}\u00a0s`;
+}
+
+/** 1 → « 1re », 2 → « 2e » */
+export function ordinal(n) {
+  return n === 1 ? '1re' : `${n}e`;
+}
+
+/** Le jour de Québec suivant une clé « AAAA-MM-JJ ». */
+function lendemain(cleJour) {
+  const [a, m, j] = cleJour.split('-').map(Number);
+  const d = new Date(Date.UTC(a, m - 1, j + 1, 12));
+  return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`;
+}
+
+/** « ce soir, 23 h 59 », « demain, 20 h 55 », sinon « lundi 8 février, 23 h 59 » (provisoire). */
+export function quandRelatif(fin, maintenant) {
+  const f = partiesQuebec(fin);
+  const n = partiesQuebec(maintenant);
+  if (f.cleJour === n.cleJour) return `ce soir, ${heureCourte(fin)}`;
+  if (f.cleJour === lendemain(n.cleJour)) return `demain, ${heureCourte(fin)}`;
+  return remplir(TEXTES_REGIE_PROVISOIRES.quandAutreJour, { date: dateLongue(fin), heure: heureCourte(fin) });
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// L'horloge du serveur
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Garde l'écart entre l'horloge du Mac et celle du serveur. Chaque réponse qui porte l'heure du serveur (t) donne un
+ * écart, au milieu de l'aller-retour ; on garde celui de l'aller-retour le plus court parmi les 10 derniers (le plus
+ * juste). L'heure du serveur fait foi : la grande horloge, les comptes à rebours et le gros bouton en partent.
+ */
+export function creerHorlogeServeur(maintenantLocal = () => Date.now()) {
+  const mesures = [];
+  return {
+    noter(tServeur, envoiLocal, receptionLocale) {
+      const t = Date.parse(tServeur);
+      if (!Number.isFinite(t)) return;
+      const allerRetour = Math.max(0, receptionLocale - envoiLocal);
+      mesures.push({ allerRetour, ecart: t - (envoiLocal + allerRetour / 2) });
+      if (mesures.length > 10) mesures.shift();
+    },
+    ecart() {
+      if (!mesures.length) return 0;
+      return mesures.reduce((a, b) => (b.allerRetour < a.allerRetour ? b : a)).ecart;
+    },
+    maintenant() {
+      return maintenantLocal() + this.ecart();
+    },
+    connue() {
+      return mesures.length > 0;
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les appels au serveur
+// ---------------------------------------------------------------------------------------------------------------
+
+export class ErreurReseau extends Error {
+  constructor(message, statut = null) {
+    super(message);
+    this.name = 'ErreurReseau';
+    this.statut = statut;
+  }
+}
+
+/**
+ * La petite couche d'appel : appeler(fonction, paramètres) → la réponse de la fonction SQL.
+ * En vrai : l'API REST de Supabase (/rest/v1/rpc/…), avec la clé PUBLIABLE seulement (en-tête apikey), comme l'app.
+ * En essai : la même requête, vers un petit serveur local qui la passe à PGlite (essais/serveur-essai.mjs).
+ * Aucune bibliothèque, aucune ressource externe. Une réponse qui n'arrive pas à temps → ErreurReseau.
+ */
+export function creerAppeleur({ adresse, clePubliable, fetchFn = globalThis.fetch, delaiMs = 8000, horloge: h = null }) {
+  const base = String(adresse || '').replace(/\/+$/, '');
+  return async function appeler(fonction, parametres = {}) {
+    if (!base || !clePubliable) throw new ErreurReseau('pas_reliee');
+    const controleur = new AbortController();
+    const minuterie = setTimeout(() => controleur.abort(), delaiMs);
+    const envoi = Date.now();
+    try {
+      const reponse = await fetchFn(`${base}/rest/v1/rpc/${encodeURIComponent(fonction)}`, {
+        method: 'POST',
+        headers: { apikey: clePubliable, 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(parametres),
+        signal: controleur.signal,
+        cache: 'no-store',
+        credentials: 'omit',
+        referrerPolicy: 'no-referrer',
+      });
+      if (!reponse.ok) throw new ErreurReseau(`http_${reponse.status}`, reponse.status);
+      const donnees = await reponse.json();
+      if (h && donnees && typeof donnees === 'object' && typeof donnees.t === 'string') h.noter(donnees.t, envoi, Date.now());
+      return donnees;
+    } catch (e) {
+      if (e instanceof ErreurReseau) throw e;
+      throw new ErreurReseau(e?.name === 'AbortError' ? 'delai' : 'reseau');
+    } finally {
+      clearTimeout(minuterie);
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Les soirées : les trouver, les numéroter, choisir celle à montrer, le rappel d'archive (SL-R3)
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Le serveur n'a pas (encore) de fonction qui liste les soirées. En attendant (6e passe demandée à l'architecte),
+ * la régie sonde soiree_pouls(id), sans code et en lecture seulement, pour id = 1, 2, 3… : elle s'arrête après
+ * ARRET_SONDAGE numéros sans soirée de suite (une fois au moins une trouvée), et au plus à MAX_SONDAGE.
+ */
+export const ARRET_SONDAGE = 4;
+export const MAX_SONDAGE = 60;
+
+export async function sonderSoirees(appeler, { arret = ARRET_SONDAGE, max = MAX_SONDAGE } = {}) {
+  const trouvees = [];
+  let manques = 0;
+  for (let id = 1; id <= max; id++) {
+    const p = await appeler('soiree_pouls', { p_soiree: id });
+    if (p && !p.aucune && p.s === id) {
+      trouvees.push(p);
+      manques = 0;
+    } else {
+      manques++;
+      if (trouvees.length && manques >= arret) break;
+    }
+  }
+  return trouvees;
+}
+
+/** Numérote les soirées dans l'ordre de leur heure prévue (1re, 2e…) : c'est le numéro qu'on dit (« 2e soirée »). */
+export function numeroter(pouls) {
+  return [...pouls]
+    .sort((a, b) => Date.parse(a.h) - Date.parse(b.h) || a.s - b.s)
+    .map((p, i) => ({ id: p.s, numero: i + 1, heure: p.h, etat: p.e, devoilement: p.d === true,
+                      resultatsJusquAu: p.resultats_jusqu_au ?? null }));
+}
+
+/**
+ * La soirée à montrer : une soirée vivante (salle, en cours, pause), sinon une soirée dans son moment des lanternes,
+ * sinon la prochaine prévue, sinon la dernière terminée.
+ */
+export function choisirSoiree(soirees) {
+  const vivante = soirees.find((s) => ['salle', 'en_cours', 'pause'].includes(s.etat));
+  if (vivante) return vivante;
+  const devoilement = soirees.find((s) => s.etat === 'terminee' && s.devoilement);
+  if (devoilement) return devoilement;
+  const prevues = soirees.filter((s) => s.etat === 'prevue');
+  if (prevues.length) return prevues[0];
+  const terminees = soirees.filter((s) => s.etat === 'terminee');
+  return terminees.length ? terminees[terminees.length - 1] : null;
+}
+
+/** « 1 », « 1 et 2 », « 1, 2 et 3 » */
+function listeNumeros(numeros) {
+  if (numeros.length === 1) return String(numeros[0]);
+  return `${numeros.slice(0, -1).join(', ')} et ${numeros[numeros.length - 1]}`;
+}
+
+/**
+ * Le rappel d'archive (SL-R3). aArchiver : les soirées terminées pas encore archivées ({ numero, resultatsJusquAu }).
+ * Rend null s'il n'y a rien à archiver, sinon { titre, texte, provisoire }.
+ */
+export function rappelArchive(aArchiver, maintenant) {
+  if (!aArchiver.length) return null;
+  const liste = [...aArchiver].sort((a, b) => a.numero - b.numero);
+  const numeros = liste.map((s) => s.numero);
+  const pendantes = liste.filter((s) => s.resultatsJusquAu && Date.parse(s.resultatsJusquAu) > maintenant);
+  let titre;
+  let provisoire = false;
+  if (numeros.length === 1) titre = remplir(TEXTES_REGIE.archiveUne, { a: numeros[0] });
+  else if (numeros.length === 2) titre = remplir(TEXTES_REGIE.archiveDeux, { a: numeros[0], b: numeros[1] });
+  else {
+    titre = remplir(TEXTES_REGIE_PROVISOIRES.archivePlusieurs, { liste: listeNumeros(numeros) });
+    provisoire = true;
+  }
+  let texte;
+  if (!pendantes.length) {
+    texte = numeros.length === 1 ? TEXTES_REGIE.archiveApresUne : TEXTES_REGIE.archiveApresPlusieurs;
+  } else {
+    // Avant la fin des résultats : l'heure la plus tardive (c'est à partir de là que tout s'archive).
+    const fin = pendantes.reduce((a, b) => (Date.parse(b.resultatsJusquAu) > Date.parse(a.resultatsJusquAu) ? b : a));
+    texte = remplir(TEXTES_REGIE.archiveAvant, { quand: quandRelatif(fin.resultatsJusquAu, maintenant) });
+    if (numeros.length > 1) provisoire = true; // l'approbation couvre « avant » pour une seule soirée
+  }
+  return { titre, texte, provisoire };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Ce que la régie montre, selon le tableau et l'heure du serveur
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * Le moment de la question en cours : 'compte_a_rebours' (avant le « Lis ! »), 'ouverte' (les 10 s), 'fermee'
+ * (bonne réponse et totaux ; nombre provisoire), 'finale' (le nombre est final).
+ */
+export function momentQuestion(question, maintenant) {
+  if (!question) return null;
+  const o = Date.parse(question.ouverte_le);
+  const f = Date.parse(question.fermee_le);
+  const fin = Date.parse(question.fin_le);
+  if (maintenant < o) return { moment: 'compte_a_rebours', reste: o - maintenant };
+  if (maintenant < f) return { moment: 'ouverte', reste: f - maintenant };
+  if (!question.final && maintenant < fin + 1500) return { moment: 'fermee', reste: Math.max(0, fin - maintenant) };
+  return { moment: question.final ? 'finale' : 'fermee', reste: 0 };
+}
+
+/** Le chiffre du compte à rebours 3… 2… 1… (« Lis ! » à 0). */
+export function chiffreCompteARebours(resteMs) {
+  return Math.max(0, Math.ceil(resteMs / 1000));
+}
+
+/** Les secondes qui restent des 10 s, « depuis ton « Lis ! » ». */
+export function secondesRestantes(resteMs) {
+  return Math.max(0, Math.ceil(resteMs / 1000));
+}
+
+/** La salle s'ouvre 5 minutes avant l'heure prévue (le réglage soiree_salle_minutes du serveur, par défaut). */
+export const SALLE_AVANT_MS = 5 * 60 * 1000;
+
+/** Est-ce la dernière question de la soirée ? (plus rien à lire après elle) */
+export function estDerniere(tableau) {
+  return Boolean(tableau.question) && !tableau.a_lire && tableau.question.rang === tableau.nb_questions;
+}
+
+/**
+ * Le gros bouton or : un seul, toujours au même endroit, qui dit le prochain geste.
+ * Rend { geste, texte, actif, aide } ; geste null = rien à faire là (un message à la place).
+ */
+export function boutonPrincipal(tableau, maintenant) {
+  const T = TEXTES_REGIE;
+  const P = TEXTES_REGIE_PROVISOIRES;
+  const h = Date.parse(tableau.heure_prevue);
+  switch (tableau.etat) {
+    case 'prevue':
+      // « Les boutons du direct apparaissent à 20:55 » (30i-1) : 5 minutes avant l'heure prévue, jamais des jours d'avance.
+      return { geste: 'salle', texte: P.ouvrirSalle, actif: maintenant >= h - SALLE_AVANT_MS,
+               aide: remplir(T.disponibleA, { hms: horloge(h - SALLE_AVANT_MS) }) };
+    case 'salle':
+      return { geste: 'commencer', texte: P.commencer, actif: maintenant >= h,
+               aide: remplir(T.disponibleA, { hms: horloge(h) }) };
+    case 'pause':
+      return { geste: null, texte: P.enPause, actif: false, aide: P.pauseActive };
+    case 'en_cours': {
+      if (estDerniere(tableau)) {
+        const m = momentQuestion(tableau.question, maintenant);
+        if (m.moment === 'finale') return { geste: null, texte: T.terminerADroite, actif: false, aide: T.disAuRevoir };
+        return { geste: null, texte: T.questionSuivante, actif: false, aide: P.disponibleQuandFinal };
+      }
+      if (!tableau.a_lire) return { geste: null, texte: T.terminerADroite, actif: false, aide: T.disAuRevoir };
+      if (!tableau.question) return { geste: 'question', texte: T.questionSuivante, actif: true, aide: null };
+      const m = momentQuestion(tableau.question, maintenant);
+      if (m.moment === 'finale') return { geste: 'question', texte: T.questionSuivante, actif: true, aide: null };
+      return { geste: 'question', texte: T.questionSuivante, actif: false, aide: P.disponibleQuandFinal };
+    }
+    case 'terminee':
+    default:
+      return { geste: null, texte: null, actif: false, aide: null };
+  }
+}
+
+/** La petite ligne sous la grande horloge. */
+export function ligneSousHorloge(tableau, maintenant) {
+  const h = Date.parse(tableau.heure_prevue);
+  const debut = `${TEXTES_REGIE.heureServeur} · `;
+  if (tableau.etat === 'prevue') {
+    // Un autre jour que celui de la soirée (35c-3) : la date du jour ; le jour même (30i-1) : le compte à rebours.
+    if (partiesQuebec(h).cleJour !== partiesQuebec(maintenant).cleJour) return debut + dateLongue(maintenant);
+    return debut + remplir(TEXTES_REGIE.commenceDans, { duree: duree(h - maintenant) });
+  }
+  if (tableau.etat === 'salle') {
+    if (maintenant < h) return debut + remplir(TEXTES_REGIE.tuCommencesDans, { duree: duree(h - maintenant) });
+    return debut + remplir(TEXTES_REGIE.enDirectDepuis, { duree: duree(maintenant - h) });
+  }
+  if (tableau.etat === 'en_cours' || tableau.etat === 'pause') {
+    return debut + remplir(TEXTES_REGIE.enDirectDepuis, { duree: duree(maintenant - h) });
+  }
+  return TEXTES_REGIE.heureServeur;
+}
+
+/** Le refus d'un geste, en mots. */
+export function texteRefus(reponse) {
+  const P = TEXTES_REGIE_PROVISOIRES;
+  const r = reponse?.resultat;
+  if (r === 'etat_invalide') {
+    return remplir(P.refus.etat_invalide, { etat: P.etats[reponse.etat] ?? reponse.etat ?? '?' });
+  }
+  return P.refus[r] ?? P.gesteNonPasse;
+}
+
+/** La clé est-elle à jour ? (sans la rendre : le tableau ne donne que son échéance) */
+export function etatCle(tableau, maintenant) {
+  const expire = tableau?.video?.expire;
+  if (!expire || Date.parse(expire) <= maintenant) return { deposee: false };
+  return { deposee: true, expire };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// La clé de lecture de Mux (AC-a) : signée ici, avec Web Crypto, sur le Mac de Frédérick
+// ---------------------------------------------------------------------------------------------------------------
+// Champs (documentation publique de Mux, « Secure video playback » : https://www.mux.com/docs/guides/secure-video-playback,
+// et « Signing JWTs » : https://www.mux.com/docs/guides/signing-jwts) : un JWT signé en RS256 avec
+//   sub = l'identifiant de lecture (playback ID) du direct ;
+//   aud = « v » (la vidéo) ;
+//   exp = l'échéance, en secondes depuis 1970 ;
+//   kid = l'identifiant de la clé de signature (mis dans les champs, comme les exemples de Mux, et aussi dans
+//         l'en-tête, comme l'exemple Python de Mux : les deux sont acceptés).
+// La clé privée de Mux est un fichier PEM encodé en base64 (copiée du tableau de bord ou de l'API), ou le PEM lui-même.
+// Elle reste en mémoire de cette page seulement : jamais envoyée, jamais gardée.
+
+/** Au plus 12 h (règle du serveur, regie_video). */
+export const ECHEANCE_MAX_MS = 12 * 3600 * 1000;
+/** La clé vaut jusqu'à 1 h 30 après l'heure prévue : la salle, la soirée (environ 25 min) et le moment des lanternes. */
+export const DUREE_CLE_APRES_DEBUT_MS = 90 * 60 * 1000;
+
+/** L'échéance de la clé, ou une erreur si elle serait hors des bornes du serveur. */
+export function echeanceCle(heurePrevue, maintenant) {
+  const exp = Date.parse(heurePrevue) + DUREE_CLE_APRES_DEBUT_MS;
+  if (exp > maintenant + ECHEANCE_MAX_MS) return { erreur: 'trop_tot' };
+  if (exp <= maintenant + 60000) return { erreur: 'trop_tard' };
+  // Mux compte en secondes : l'échéance déposée est exactement celle du JWT.
+  return { exp: Math.floor(exp / 1000) * 1000 };
+}
+
+function base64VersOctets(b64) {
+  const propre = b64.replace(/[\s\r\n]/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(propre);
+  const o = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i);
+  return o;
+}
+
+function octetsVersBase64url(octets) {
+  let bin = '';
+  const o = octets instanceof Uint8Array ? octets : new Uint8Array(octets);
+  for (let i = 0; i < o.length; i++) bin += String.fromCharCode(o[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function texteVersBase64url(texte) {
+  return octetsVersBase64url(new TextEncoder().encode(texte));
+}
+
+/** Longueur DER. */
+function longueurDer(n) {
+  if (n < 0x80) return [n];
+  const o = [];
+  while (n > 0) { o.unshift(n & 0xff); n >>= 8; }
+  return [0x80 | o.length, ...o];
+}
+
+function derTLV(tag, contenu) {
+  return Uint8Array.from([tag, ...longueurDer(contenu.length), ...contenu]);
+}
+
+/**
+ * Une clé RSA « PKCS#1 » (« BEGIN RSA PRIVATE KEY », la forme que donne Mux) enveloppée en « PKCS#8 », la seule que
+ * Web Crypto sait lire : SEQUENCE { version 0, SEQUENCE { rsaEncryption, NULL }, OCTET STRING { la clé } }.
+ */
+export function envelopperPkcs1(pkcs1) {
+  const version = Uint8Array.from([0x02, 0x01, 0x00]);
+  const algo = Uint8Array.from([0x30, 0x0d, 0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x01, 0x05, 0x00]);
+  const cle = derTLV(0x04, pkcs1);
+  return derTLV(0x30, Uint8Array.from([...version, ...algo, ...cle]));
+}
+
+/**
+ * Lit le fichier de la clé de signature : le PEM, ou le PEM encodé en base64 (comme Mux le donne). Rend les octets
+ * PKCS#8 de la clé, ou lance une erreur 'illisible'.
+ */
+export function lireClePrivee(texteFichier) {
+  let texte = String(texteFichier || '').trim();
+  if (!texte.includes('-----BEGIN')) {
+    try {
+      texte = new TextDecoder().decode(base64VersOctets(texte)).trim();
+    } catch {
+      throw new Error('illisible');
+    }
+  }
+  const m = texte.match(/-----BEGIN (RSA )?PRIVATE KEY-----([\s\S]+?)-----END (RSA )?PRIVATE KEY-----/);
+  if (!m) throw new Error('illisible');
+  let der;
+  try {
+    der = base64VersOctets(m[2]);
+  } catch {
+    throw new Error('illisible');
+  }
+  return m[1] ? envelopperPkcs1(der) : der;
+}
+
+/** Importe la clé dans Web Crypto (non exportable : elle ne peut que signer, puis elle est oubliée). */
+export async function importerClePrivee(pkcs8, subtle = globalThis.crypto.subtle) {
+  try {
+    return await subtle.importKey('pkcs8', pkcs8, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+  } catch {
+    throw new Error('illisible');
+  }
+}
+
+/** Signe la clé de lecture de Mux (JWT RS256). Rend le jeton « aaa.bbb.ccc ». */
+export async function signerCleLecture({ cle, identifiantLecture, identifiantCle, expMs }, subtle = globalThis.crypto.subtle) {
+  const entete = { alg: 'RS256', typ: 'JWT', kid: identifiantCle };
+  const champs = { sub: identifiantLecture, aud: 'v', exp: Math.floor(expMs / 1000), kid: identifiantCle };
+  const corps = `${texteVersBase64url(JSON.stringify(entete))}.${texteVersBase64url(JSON.stringify(champs))}`;
+  const signature = await subtle.sign('RSASSA-PKCS1-v1_5', cle, new TextEncoder().encode(corps));
+  return `${corps}.${octetsVersBase64url(signature)}`;
+}
+
+/** Un identifiant Mux plausible (lettres et chiffres seulement) : rien d'autre ne part dans le jeton. */
+export function identifiantMuxValide(texte) {
+  return /^[A-Za-z0-9]{8,100}$/.test(String(texte || '').trim());
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Le rapport, en texte (pour le copier) et en graphique sobre (présents par minute)
+// ---------------------------------------------------------------------------------------------------------------
+
+const nombre = (n) => (n === null || n === undefined ? TEXTES_REGIE_PROVISOIRES.rapport.rien
+  : new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 1 }).format(n));
+const secondes = (ms) => (ms === null || ms === undefined ? TEXTES_REGIE_PROVISOIRES.rapport.rien
+  : `${new Intl.NumberFormat('fr-CA', { maximumFractionDigits: 1 }).format(ms / 1000)}\u00a0s`);
+
+/** Le rapport en lignes de texte (le même contenu que la page, à copier). */
+export function lignesRapport(rapport, numero) {
+  const R = TEXTES_REGIE_PROVISOIRES.rapport;
+  const lettres = ['A', 'B', 'C'];
+  const l = [];
+  l.push(remplir(TEXTES_REGIE_PROVISOIRES.rapportTitre, { n: ordinal(numero) }) + ` · ${rapport.date ?? ''}`);
+  l.push(remplir(R.horaire, {
+    salle: rapport.salle_ouverte_a ?? R.rien, debut: rapport.commencee_a ?? R.rien,
+    fin: rapport.terminee_a ?? R.rien, devoilement: rapport.fin_devoilement_a ?? R.rien,
+  }));
+  l.push(`${R.participants} : ${nombre(rapport.participants)}`);
+  const p = rapport.presence ?? {};
+  l.push(`${R.maximum} : ${p.maximum ? `${nombre(p.maximum.presents)} ${R.a} ${p.maximum.heure}` : R.rien} · `
+    + `${R.minimum} : ${p.minimum ? `${nombre(p.minimum.presents)} ${R.a} ${p.minimum.heure}` : R.rien} · `
+    + `${R.moyenne} : ${nombre(p.moyenne)}`);
+  l.push(`${R.presentsParMinute} : ${(p.par_minute ?? []).map((m) => `${m.heure} ${m.presents}`).join(' · ') || R.rien}`);
+  const a = rapport.arrivees ?? {};
+  l.push(`${R.arrivees} : ${nombre(a.total_avant_debut)} · ${R.enRetard} : ${nombre(a.en_retard)}`);
+  const t = rapport.temps_en_ligne ?? {};
+  l.push(`${R.tempsEnLigne} : ${R.moyenne.toLowerCase()} ${nombre(t.moyenne_min)} min · ${R.mediane} ${nombre(t.mediane_min)} min · `
+    + `${R.moinsDe5} : ${nombre(t.moins_de_5)} · ${R.de5a15} : ${nombre(t.de_5_a_15)} · ${R.plusDe15} : ${nombre(t.plus_de_15)} · `
+    + `${R.touteLaSoiree} : ${nombre(t.toute_la_soiree)}`);
+  const d = rapport.departs;
+  if (d) {
+    const parQ = Object.entries(d.par_question ?? {}).sort((x, y) => Number(x[0]) - Number(y[0]))
+      .map(([r, n]) => `${r === '0' ? R.avantQ1 : remplir(R.apresQ, { r })} : ${n}`);
+    l.push(`${R.departs} : ${nombre(d.pendant_la_soiree)}${parQ.length ? ` (${parQ.join(' · ')})` : ''}`);
+  }
+  l.push(`${R.questions} :`);
+  for (const q of rapport.questions ?? []) {
+    const choix = (q.par_choix ?? []).map((n, i) => `${lettres[i]}${i + 1 === q.bonne ? ' ✓' : ''} ${n}`).join(' · ');
+    const tm = q.temps ?? {};
+    l.push(`  ${q.rang}. ${q.texte}`);
+    l.push(`     ${nombre(q.reponses)} ${R.reponses} (${choix}) · ${nombre(q.passent)} ${R.passent} · `
+      + `${R.elimines} : ${nombre(q.elimines?.mauvaise_reponse)} ${R.mauvaise}, ${nombre(q.elimines?.sans_reponse)} ${R.sansReponse} · `
+      + `${R.temps} : ${R.moyenne.toLowerCase()} ${secondes(tm.moyenne_ms)}, ${R.mediane} ${secondes(tm.mediane_ms)}, `
+      + `${R.plusRapide} ${secondes(tm.plus_rapide_ms)}`);
+  }
+  l.push(`${R.sansFaute} : ${nombre(rapport.sans_faute)}`);
+  const parts = Object.entries(rapport.participations ?? {})
+    .sort((x, y) => (x[0] === 'inconnu') - (y[0] === 'inconnu') || Number(x[0]) - Number(y[0]))
+    .map(([k, n]) => `${k === 'inconnu' ? R.inconnu : remplir(R.soireeN, { n: ordinal(Number(k)) })} : ${n}`);
+  l.push(`${R.participations} : ${parts.join(' · ') || R.rien}`);
+  return l;
+}
+
+export function texteRapport(rapport, numero) {
+  return lignesRapport(rapport, numero).join('\n');
+}
+
+/**
+ * Les barres du petit graphique des présents par minute : une seule série, une seule couleur, barres fines au coin
+ * arrondi posées sur la ligne du bas, 2 px d'écart, seuls le maximum et le minimum étiquetés.
+ */
+export function barresPresence(parMinute, largeur, hauteur) {
+  const n = parMinute.length;
+  if (!n) return { barres: [], max: 0 };
+  const max = Math.max(1, ...parMinute.map((m) => m.presents));
+  const pas = largeur / n;
+  const ecart = Math.min(2, pas * 0.3);
+  return {
+    max,
+    barres: parMinute.map((m, i) => {
+      const h = Math.max(m.presents > 0 ? 2 : 0, Math.round((m.presents / max) * hauteur));
+      return { x: i * pas + ecart / 2, y: hauteur - h, l: Math.max(1, pas - ecart), h, heure: m.heure, presents: m.presents };
+    }),
+  };
+}
