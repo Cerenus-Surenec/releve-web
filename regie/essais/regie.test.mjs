@@ -8,7 +8,7 @@
 //
 // Jamais la vraie base, jamais le projet d'essai, jamais une vraie clé de Mux : la clé RSA est générée ici.
 import assert from 'node:assert/strict';
-import { constants, generateKeyPairSync, randomBytes, verify } from 'node:crypto';
+import { constants, generateKeyPairSync, verify } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -252,7 +252,6 @@ const srv = await demarrerServeurEssai();
 test.after(() => srv.fermer());
 
 const appeler = L.creerAppeleur({ adresse: srv.adresse, clePubliable: CLE_PUBLIABLE_ESSAI });
-const jeton = () => randomBytes(16).toString('base64url');
 const quebec = (decalageMs) => srv.val(`select ((now() + make_interval(secs => $1)) at time zone 'America/Toronto')::timestamp::text`,
   [decalageMs / 1000]);
 const creerSoiree = async (decalageMs, n = 12, bonnes = []) => {
@@ -516,8 +515,11 @@ test('page : la salle, « Décaler » (un geste dont la réponse se perd n\'est 
   assert.equal(await srv.val('select etat from prive.soirees where id = $1', [s1]), 'salle');
   code = await codeActif();
   for (let i = 0; i < 20; i++) {
-    const j = jeton();
-    assert.equal((await srv.commeApp('select public.soiree_entrer($1, $2, $3, $4)', [code, s1, j, i % 3])).resultat, 'ok');
+    // 7e passe : le serveur tire le jeton et le rend ; le téléphone le garde pour la présence et ses réponses.
+    const entree = await srv.commeApp('select public.soiree_entrer($1, $2, $3, $4)', [code, s1, null, i % 3]);
+    assert.equal(entree.resultat, 'ok');
+    const j = entree.jeton;
+    assert.match(j, /^[A-Za-z0-9_-]{22,43}$/);
     await srv.commeApp('select public.soiree_present($1, $2)', [s1, j]);
     telephones.push({ jeton: j, enJeu: true });
   }
@@ -552,7 +554,8 @@ test('page : la salle, « Décaler » (un geste dont la réponse se perd n\'est 
   await capture('05-question-1-prete');
 });
 
-const repondre = (rang, choix, j) => srv.commeApp('select public.soiree_repondre($1, $2, $3, $4, $5, $6)', [code, s1, rang, choix, j, 2500]);
+// 7e passe : répondre sans le code (soirée, rang, choix, jeton, temps).
+const repondre = (rang, choix, j) => srv.commeApp('select public.soiree_repondre($1, $2, $3, $4, $5)', [s1, rang, choix, j, 2500]);
 const bonnes = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3];
 // À chaque question, combien d'éliminés parmi ceux encore en jeu (les autres ont la bonne réponse).
 const elimines = [3, 2, 0, 4, 1, 2, 0, 3, 1, 0, 1, 1];
