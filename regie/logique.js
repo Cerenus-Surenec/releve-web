@@ -133,6 +133,7 @@ export const TEXTES_REGIE_PROVISOIRES = {
   gesteNonPasse: 'Le geste n’est pas passé. Tu peux réessayer.',
   refus: {
     trop_tot: 'Trop tôt : la question d’avant n’est pas encore fermée.',
+    trop_tot_salle: 'Trop tôt de quelques secondes pour ouvrir la salle : on réessaie.',
     etat_invalide: 'Ce geste n’est pas possible maintenant (la soirée est {etat}).',
     plus_de_question: 'Il n’y a plus de question.',
     inconnue: 'Cette soirée n’existe pas.',
@@ -347,35 +348,31 @@ export function creerAppeleur({ adresse, clePubliable, fetchFn = globalThis.fetc
 // ---------------------------------------------------------------------------------------------------------------
 
 /**
- * Le serveur n'a pas (encore) de fonction qui liste les soirées. En attendant (6e passe demandée à l'architecte),
- * la régie sonde soiree_pouls(id), sans code et en lecture seulement, pour id = 1, 2, 3… : elle s'arrête après
- * ARRET_SONDAGE numéros sans soirée de suite (une fois au moins une trouvée), et au plus à MAX_SONDAGE.
+ * Les soirées, telles que regie_soirees(session) les rend (6e passe du serveur) : déjà triées par heure prévue.
+ * Le numéro qu'on dit (« 2e soirée », « Soirée 1 : à archiver ») est le rang dans cette liste.
+ * devoilement : vrai si le moment des lanternes de cette soirée court encore (devoilement_jusqu_au dans le futur).
  */
-export const ARRET_SONDAGE = 4;
-export const MAX_SONDAGE = 60;
-
-export async function sonderSoirees(appeler, { arret = ARRET_SONDAGE, max = MAX_SONDAGE } = {}) {
-  const trouvees = [];
-  let manques = 0;
-  for (let id = 1; id <= max; id++) {
-    const p = await appeler('soiree_pouls', { p_soiree: id });
-    if (p && !p.aucune && p.s === id) {
-      trouvees.push(p);
-      manques = 0;
-    } else {
-      manques++;
-      if (trouvees.length && manques >= arret) break;
-    }
-  }
-  return trouvees;
+export function numeroter(soirees, maintenant) {
+  return (soirees ?? []).map((s, i) => ({
+    id: s.id,
+    numero: i + 1,
+    heure: s.heure_prevue,
+    etat: s.etat,
+    commenceeLe: s.commencee_le ?? null,
+    devoilementJusquAu: s.devoilement_jusqu_au ?? null,
+    devoilement: Boolean(s.devoilement_jusqu_au) && Date.parse(s.devoilement_jusqu_au) > maintenant,
+    resultatsJusquAu: s.resultats_jusqu_au ?? null,
+    archivee: s.archivee === true,
+  }));
 }
 
-/** Numérote les soirées dans l'ordre de leur heure prévue (1re, 2e…) : c'est le numéro qu'on dit (« 2e soirée »). */
-export function numeroter(pouls) {
-  return [...pouls]
-    .sort((a, b) => Date.parse(a.h) - Date.parse(b.h) || a.s - b.s)
-    .map((p, i) => ({ id: p.s, numero: i + 1, heure: p.h, etat: p.e, devoilement: p.d === true,
-                      resultatsJusquAu: p.resultats_jusqu_au ?? null }));
+/**
+ * Les soirées du rappel d'archive (SL-R3) : terminées, pas archivées, moment des lanternes fini. Le texte dit
+ * « Après la fin des résultats (…) » tant que resultats_jusqu_au n'est pas passé, « maintenant » ensuite.
+ */
+export function soireesAArchiver(soirees, maintenant) {
+  return soirees.filter((s) => s.etat === 'terminee' && !s.archivee
+    && !(s.devoilementJusquAu && Date.parse(s.devoilementJusquAu) > maintenant));
 }
 
 /**
@@ -457,8 +454,15 @@ export function secondesRestantes(resteMs) {
   return Math.max(0, Math.ceil(resteMs / 1000));
 }
 
-/** La salle s'ouvre 5 minutes avant l'heure prévue (le réglage soiree_salle_minutes du serveur, par défaut). */
-export const SALLE_AVANT_MS = 5 * 60 * 1000;
+/**
+ * Combien de temps avant l'heure prévue la salle peut ouvrir : le réglage soiree_salle_minutes du serveur, lu dans le
+ * tableau (SA-a : 30 minutes par défaut). Sans lui (tableau d'avant la 6e passe), 30 minutes.
+ */
+export const SALLE_MINUTES_PAR_DEFAUT = 30;
+export function salleAvantMs(tableau) {
+  const m = Number.isFinite(tableau?.salle_minutes) ? tableau.salle_minutes : SALLE_MINUTES_PAR_DEFAUT;
+  return m * 60 * 1000;
+}
 
 /** Est-ce la dernière question de la soirée ? (plus rien à lire après elle) */
 export function estDerniere(tableau) {
@@ -475,9 +479,9 @@ export function boutonPrincipal(tableau, maintenant) {
   const h = Date.parse(tableau.heure_prevue);
   switch (tableau.etat) {
     case 'prevue':
-      // « Les boutons du direct apparaissent à 20:55 » (30i-1) : 5 minutes avant l'heure prévue, jamais des jours d'avance.
-      return { geste: 'salle', texte: P.ouvrirSalle, actif: maintenant >= h - SALLE_AVANT_MS,
-               aide: remplir(T.disponibleA, { hms: horloge(h - SALLE_AVANT_MS) }) };
+      // SA-a : la salle s'ouvre à la main, salle_minutes avant l'heure prévue (20 h 30 pour 21 h), jamais avant.
+      return { geste: 'salle', texte: P.ouvrirSalle, actif: maintenant >= h - salleAvantMs(tableau),
+               aide: remplir(T.disponibleA, { hms: horloge(h - salleAvantMs(tableau)) }) };
     case 'salle':
       return { geste: 'commencer', texte: P.commencer, actif: maintenant >= h,
                aide: remplir(T.disponibleA, { hms: horloge(h) }) };
@@ -512,18 +516,21 @@ export function ligneSousHorloge(tableau, maintenant) {
   }
   if (tableau.etat === 'salle') {
     if (maintenant < h) return debut + remplir(TEXTES_REGIE.tuCommencesDans, { duree: duree(h - maintenant) });
-    return debut + remplir(TEXTES_REGIE.enDirectDepuis, { duree: duree(maintenant - h) });
+    return TEXTES_REGIE.heureServeur; // l'heure est passée, « Commencer » pas encore touché : pas encore en direct
   }
   if (tableau.etat === 'en_cours' || tableau.etat === 'pause') {
-    return debut + remplir(TEXTES_REGIE.enDirectDepuis, { duree: duree(maintenant - h) });
+    // « En direct depuis » part du geste « Commencer » (commencee_le, 6e passe) ; sans lui, de l'heure prévue.
+    const depuis = tableau.commencee_le ? Date.parse(tableau.commencee_le) : h;
+    return debut + remplir(TEXTES_REGIE.enDirectDepuis, { duree: duree(maintenant - depuis) });
   }
   return TEXTES_REGIE.heureServeur;
 }
 
 /** Le refus d'un geste, en mots. */
-export function texteRefus(reponse) {
+export function texteRefus(reponse, geste = null) {
   const P = TEXTES_REGIE_PROVISOIRES;
   const r = reponse?.resultat;
+  if (r === 'trop_tot' && geste === 'salle') return P.refus.trop_tot_salle;
   if (r === 'etat_invalide') {
     return remplir(P.refus.etat_invalide, { etat: P.etats[reponse.etat] ?? reponse.etat ?? '?' });
   }

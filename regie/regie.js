@@ -42,7 +42,6 @@ const etat = {
   tableau: null,
   derniereLecture: 0,
   enErreur: false,
-  textes: new Map(),      // rang → texte des questions déjà vues (pour la liste de droite)
   enVol: false,           // un geste est en route : aucun autre ne part
   cle: null,              // la clé de signature, en octets PKCS#8, le temps de signer seulement
   rapport: null,
@@ -149,19 +148,14 @@ function sessionFinie() {
 
 async function decouvrirSoirees() {
   if (!etat.session) return;
-  const pouls = await L.sonderSoirees(appeler);
-  const soirees = L.numeroter(pouls);
-  // Archivée ou pas : seul le rapport de la régie le dit (archive: true), pour les soirées terminées.
-  for (const s of soirees) {
-    if (s.etat !== 'terminee') continue;
-    const r = await appeler('regie_rapport', { p_session: etat.session, p_soiree: s.id });
-    if (r?.resultat === 'session_refusee') return sessionFinie();
-    s.archivee = r?.resultat === 'ok' && r.archive === true;
-  }
+  // Un seul appel (6e passe) : toutes les soirées, triées par heure prévue, avec « archivée » et la fin du dévoilement.
+  const r = await appeler('regie_soirees', { p_session: etat.session });
+  if (r?.resultat === 'session_refusee') return sessionFinie();
+  if (r?.resultat !== 'ok') return;
+  const soirees = L.numeroter(r.soirees, maintenant());
   etat.soirees = soirees;
   const choisie = L.choisirSoiree(soirees);
   if (!choisie || choisie.id !== etat.courante?.id) {
-    etat.textes = new Map();
     etat.tableau = null;
     etat.rapport = null;
     montrer($('rapport'), false);
@@ -186,8 +180,6 @@ async function lireTableau() {
   etat.tableau = r;
   etat.derniereLecture = Date.now();
   etat.enErreur = false;
-  if (r.question) etat.textes.set(r.question.rang, r.question.texte);
-  if (r.a_lire) etat.textes.set(r.a_lire.rang, r.a_lire.texte);
   // La soirée vient de finir son moment des lanternes, ou de changer d'état : on relit les soirées (rappel d'archive).
   if (avant && (avant.etat !== r.etat || Boolean(avant.devoilement_jusqu_au) !== Boolean(r.devoilement_jusqu_au))) {
     decouvrirSoirees().catch(() => {});
@@ -214,7 +206,10 @@ async function relireTableau() {
 // Les gestes : jamais deux à la fois, jamais en double, et un geste dont la réponse se perd se vérifie avant tout
 // ---------------------------------------------------------------------------------------------------------------
 
-async function faireGeste(geste) {
+const REESSAIS_SALLE = 3;
+const PAUSE_REESSAI_SALLE_MS = 2000;
+
+async function faireGeste(geste, essai = 0) {
   if (etat.enVol || !etat.session || !etat.courante) return;
   etat.enVol = true;
   rendre();
@@ -227,8 +222,13 @@ async function faireGeste(geste) {
       if (geste === 'terminer') decouvrirSoirees().catch(() => {});
     } else if (r?.resultat === 'session_refusee') {
       sessionFinie();
+    } else if (r?.resultat === 'trop_tot' && geste === 'salle' && essai < REESSAIS_SALLE) {
+      // SA-a : l'horloge du Mac était un peu en avance sur celle du serveur. On le dit, puis le geste se reprend seul
+      // (« salle » ne se fait qu'une fois : un 2e essai réussi ne peut rien doubler).
+      messageGeste(L.texteRefus(r, geste));
+      setTimeout(() => faireGeste('salle', essai + 1), PAUSE_REESSAI_SALLE_MS);
     } else {
-      messageGeste(L.texteRefus(r));
+      messageGeste(L.texteRefus(r, geste));
       await lireTableau().catch(() => {});
     }
   } catch {
@@ -477,9 +477,7 @@ function rendreSalle(t) {
 
 function rendreBandes(now) {
   // SL-R3 : le rappel d'archive, tant qu'une soirée terminée n'est pas archivée.
-  const aArchiver = etat.soirees.filter((s) => s.etat === 'terminee' && !s.archivee
-    && !(s.id === etat.courante?.id && etat.tableau?.devoilement_jusqu_au));
-  const rappel = L.rappelArchive(aArchiver, now);
+  const rappel = L.rappelArchive(L.soireesAArchiver(etat.soirees, now), now);
   montrer($('bande-archive'), Boolean(rappel));
   if (rappel) {
     texte($('archive-titre'), rappel.titre);
@@ -528,14 +526,15 @@ function rendrePrep(t, now) {
   $('signer-cle').disabled = !etat.cle;
   const h = Date.parse(t.heure_prevue);
   texte($('prep-h-titre'), T.lHeure);
+  const salle = h - L.salleAvantMs(t);
   texte($('prep-h-texte'), L.remplir(T.heureEtSalle,
-    { date: L.dateLongue(h), heure: L.heureCourte(h), salle: L.heureCourte(h - 5 * 60000) }));
+    { date: L.dateLongue(h), heure: L.heureCourte(h), salle: L.heureCourte(salle) }));
   // « CE SOIR » : seulement le jour de la soirée.
   const leJour = L.partiesQuebec(h).cleJour === L.partiesQuebec(now).cleJour;
   montrer($('ce-soir-titre').parentElement, leJour);
   texte($('ce-soir-titre'), T.ceSoir);
   texte($('ce-soir-ligne'), L.remplir(T.ceSoirLigne, {
-    preparer: L.heureMinute(Math.min(now, h - 5 * 60000)), salle: L.heureMinute(h - 5 * 60000),
+    preparer: L.heureMinute(Math.min(now, salle)), salle: L.heureMinute(salle),
     debut: L.horloge(h), fin: L.heureMinute(h + 25 * 60000),
   }));
 }
@@ -664,16 +663,21 @@ function rendreDroite(t) {
   texte($('titre-liste'), n === 12 ? T.lesNQuestions : L.remplir(P.lesNQuestions, { n }));
   const courant = t.question?.rang ?? 0;
   const final = Boolean(t.question?.final);
-  const cle = JSON.stringify([n, courant, final, [...etat.textes.entries()]]);
+  // Les textes des 12 questions viennent du tableau (6e passe) ; « posee » dès le geste « question ».
+  const questions = Array.isArray(t.questions) ? t.questions : [];
+  const cle = JSON.stringify([n, courant, final, questions]);
   const liste = $('liste-questions');
   if (liste.dataset.s !== cle) {
     liste.dataset.s = cle;
+    const parRang = new Map(questions.map((q) => [q.rang, q]));
     const lignes = [];
     for (let r = 1; r <= n; r++) {
-      const marque = r < courant || (r === courant && final) ? '✓' : r === courant ? '●' : '';
-      lignes.push(el('li', { class: r === courant && !final ? 'courante' : '' }, [
+      const q = parRang.get(r);
+      const enCours = r === courant && !final;
+      const marque = q?.posee && !enCours ? '✓' : enCours ? '●' : '';
+      lignes.push(el('li', { class: enCours ? 'courante' : '' }, [
         el('span', { class: 'chiffres', texte: String(r) }),
-        el('span', { class: 't', texte: etat.textes.get(r) ?? '' }),
+        el('span', { class: 't', texte: q?.texte ?? '' }),
         el('span', { class: 'm', texte: marque }),
       ]));
     }

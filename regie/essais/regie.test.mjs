@@ -88,27 +88,42 @@ test('SL-R3 : les textes approuvés, mot pour mot', () => {
   assert.equal(L.rappelArchive([{ numero: 1, resultatsJusquAu: fin }, { numero: 2, resultatsJusquAu: fin }], avant).provisoire, true);
 });
 
-test('choisir la soirée à montrer, et numéroter dans l\'ordre des heures', () => {
-  const s = (id, h, e, d) => ({ s: id, h, e, ...(d ? { d: true } : {}) });
-  const liste = L.numeroter([s(7, '2027-02-21T02:00:00Z', 'prevue'), s(5, '2027-02-08T02:00:00Z', 'terminee'),
-    s(6, '2027-02-15T02:00:00Z', 'prevue')]);
+test('la liste de regie_soirees : numéros, soirée à montrer, rappel d\'archive', () => {
+  const now = Date.parse('2027-02-15T19:00:00Z');
+  const s = (id, h, etat, autre = {}) => ({ id, heure_prevue: h, etat, salle_ouverte_le: null, commencee_le: null,
+    terminee_le: null, devoilement_jusqu_au: null, resultats_jusqu_au: null, archivee: false, nb_questions: 12, ...autre });
+  // Le serveur trie par heure prévue : le numéro est le rang, pas l'identifiant.
+  const liste = L.numeroter([s(5, '2027-02-08T02:00:00Z', 'terminee', { archivee: true, devoilement_jusqu_au: '2027-02-08T02:28:00Z',
+    resultats_jusqu_au: '2027-02-09T04:59:00Z' }), s(6, '2027-02-15T02:00:00Z', 'terminee', { devoilement_jusqu_au: '2027-02-15T02:27:00Z',
+    resultats_jusqu_au: '2027-02-16T04:59:00Z' }), s(7, '2027-02-22T02:00:00Z', 'prevue')], now);
   assert.deepEqual(liste.map((x) => [x.id, x.numero]), [[5, 1], [6, 2], [7, 3]]);
-  assert.equal(L.choisirSoiree(liste).id, 6, 'la prochaine prévue');
-  assert.equal(L.choisirSoiree(L.numeroter([s(1, '2027-02-08T02:00:00Z', 'terminee', true),
-    s(2, '2027-02-15T02:00:00Z', 'prevue')])).id, 1, 'le moment des lanternes passe avant');
-  assert.equal(L.choisirSoiree(L.numeroter([s(1, '2027-02-08T02:00:00Z', 'en_cours'),
-    s(2, '2027-02-15T02:00:00Z', 'prevue')])).id, 1, 'une soirée vivante d\'abord');
-  assert.equal(L.choisirSoiree(L.numeroter([s(1, '2027-02-08T02:00:00Z', 'terminee'),
-    s(2, '2027-02-15T02:00:00Z', 'terminee')])).id, 2, 'sinon la dernière terminée');
-  assert.equal(L.choisirSoiree([]), null);
+  assert.equal(L.choisirSoiree(liste).id, 7, 'la prochaine prévue');
+  assert.deepEqual(L.soireesAArchiver(liste, now).map((x) => x.numero), [2], 'terminée, pas archivée');
+  // Pendant le moment des lanternes : montrée, et pas encore dans le rappel.
+  const pendant = L.numeroter([s(1, '2027-02-15T02:00:00Z', 'terminee', { devoilement_jusqu_au: '2027-02-15T02:27:00Z' }),
+    s(2, '2027-02-22T02:00:00Z', 'prevue')], Date.parse('2027-02-15T02:25:00Z'));
+  assert.equal(L.choisirSoiree(pendant).id, 1, 'le moment des lanternes passe avant');
+  assert.deepEqual(L.soireesAArchiver(pendant, Date.parse('2027-02-15T02:25:00Z')), []);
+  assert.deepEqual(L.soireesAArchiver(pendant, Date.parse('2027-02-15T02:28:00Z')).map((x) => x.id), [1], 'dès la fin du moment');
+  assert.equal(L.choisirSoiree(L.numeroter([s(1, '2027-02-08T02:00:00Z', 'en_cours'), s(2, '2027-02-15T02:00:00Z', 'prevue')], now)).id,
+    1, 'une soirée vivante d\'abord');
+  assert.equal(L.choisirSoiree(L.numeroter([s(1, '2027-02-08T02:00:00Z', 'terminee'), s(2, '2027-02-15T02:00:00Z', 'terminee')], now)).id,
+    2, 'sinon la dernière terminée');
+  assert.equal(L.choisirSoiree(L.numeroter([], now)), null);
+  assert.deepEqual(L.numeroter(undefined, now), []);
 });
 
 test('le gros bouton : un seul geste à la fois, au bon moment', () => {
   const h = Date.parse('2027-02-15T02:00:00Z');
   const base = { heure_prevue: '2027-02-15T02:00:00Z', nb_questions: 12, salle: { en_jeu: 10 } };
   const tot = L.boutonPrincipal({ ...base, etat: 'prevue' }, h - 3600e3);
-  assert.deepEqual([tot.geste, tot.actif, tot.aide], ['salle', false, 'Disponible à 20:55:00.'], 'jamais des heures d\'avance');
-  assert.equal(L.boutonPrincipal({ ...base, etat: 'prevue' }, h - 5 * 60e3).actif, true, '« Ouvrir la salle » à 20 h 55');
+  assert.deepEqual([tot.geste, tot.actif, tot.aide], ['salle', false, 'Disponible à 20:30:00.'], 'jamais des heures d\'avance');
+  assert.equal(L.boutonPrincipal({ ...base, etat: 'prevue' }, h - 30 * 60e3 - 1000).actif, false);
+  assert.equal(L.boutonPrincipal({ ...base, etat: 'prevue' }, h - 30 * 60e3).actif, true, '« Ouvrir la salle » à 20 h 30 (SA-a)');
+  // Le réglage du serveur, lu dans le tableau (salle_minutes), passe avant les 30 minutes par défaut.
+  const dix = L.boutonPrincipal({ ...base, etat: 'prevue', salle_minutes: 10 }, h - 15 * 60e3);
+  assert.deepEqual([dix.actif, dix.aide], [false, 'Disponible à 20:50:00.']);
+  assert.equal(L.boutonPrincipal({ ...base, etat: 'prevue', salle_minutes: 0 }, h).actif, true);
   const salleTot = L.boutonPrincipal({ ...base, etat: 'salle' }, h - 1000);
   assert.deepEqual([salleTot.geste, salleTot.actif, salleTot.aide], ['commencer', false, 'Disponible à 21:00:00.']);
   assert.equal(L.boutonPrincipal({ ...base, etat: 'salle' }, h).actif, true);
@@ -129,6 +144,18 @@ test('le gros bouton : un seul geste à la fois, au bon moment', () => {
   // La 12e, finale : « Terminer, c'est à droite ».
   const douze = { ...q(o, true), rang: 12 };
   assert.equal(L.boutonPrincipal({ ...base, etat: 'en_cours', question: douze }, o + 30e3).texte, 'Terminer, c’est à droite');
+});
+
+test('« en direct depuis » part de « Commencer » ; le trop_tot de la salle a ses mots', () => {
+  const h = Date.parse('2027-02-15T02:00:00Z');
+  const t = { heure_prevue: new Date(h).toISOString(), etat: 'en_cours', commencee_le: new Date(h + 95e3).toISOString() };
+  assert.equal(L.ligneSousHorloge(t, h + 95e3 + 42e3), `heure du serveur · en direct depuis 42${NBSP}s`);
+  assert.equal(L.ligneSousHorloge({ ...t, commencee_le: undefined }, h + 60e3), `heure du serveur · en direct depuis 1${NBSP}min${NBSP}0${NBSP}s`);
+  assert.equal(L.ligneSousHorloge({ ...t, etat: 'salle', commencee_le: undefined }, h - 80e3),
+    `heure du serveur · tu commences dans 1${NBSP}min${NBSP}20${NBSP}s`);
+  assert.equal(L.ligneSousHorloge({ ...t, etat: 'salle', commencee_le: undefined }, h + 5e3), 'heure du serveur', 'pas encore en direct');
+  assert.equal(L.texteRefus({ resultat: 'trop_tot' }, 'salle'), P.refus.trop_tot_salle);
+  assert.equal(L.texteRefus({ resultat: 'trop_tot' }, 'question'), P.refus.trop_tot);
 });
 
 test('le moment de la question : compte à rebours, 10 s, provisoire, final', () => {
@@ -275,7 +302,11 @@ test('connexion : mauvais code maître refusé et freiné ; bon code → session
 test('gestes au bon et au mauvais état, compte à rebours, double clic, clé vidéo hors bornes', async () => {
   await viderFreins();
   const { session } = await appeler('regie_session', { p_maitre: MAITRE_ESSAI });
-  const id = await creerSoiree(3600e3);
+  // SA-a : une heure d'avance, la salle est refusée (trop_tot), rien ne change.
+  const tot = await creerSoiree(3600e3);
+  assert.equal((await appeler('regie_geste', { p_session: session, p_soiree: tot, p_geste: 'salle' })).resultat, 'trop_tot');
+  assert.equal(await srv.val('select etat from prive.soirees where id = $1', [tot]), 'prevue');
+  const id = await creerSoiree(20 * 60e3);
   const g = (geste) => appeler('regie_geste', { p_session: session, p_soiree: id, p_geste: geste });
   assert.equal((await g('commencer')).resultat, 'etat_invalide');
   assert.equal((await g('question')).resultat, 'etat_invalide');
@@ -319,16 +350,22 @@ test('gestes au bon et au mauvais état, compte à rebours, double clic, clé vi
   await srv.exec('delete from prive.soiree_reponses; delete from prive.soiree_salle; delete from prive.soiree_presence; delete from prive.soiree_questions; delete from prive.soirees; delete from prive.sessions_regie;');
 });
 
-test('sonder les soirées : trouve les numéros, même avec des trous, et s\'arrête', async () => {
-  const a = await creerSoiree(3 * 86400e3, 1);
-  const b = await creerSoiree(4 * 86400e3, 1);
-  const c = await creerSoiree(5 * 86400e3, 1);
-  await srv.exec(`delete from prive.soiree_questions where soiree = ${b}; delete from prive.soirees where id = ${b};`);
+test('regie_soirees : une seule liste, triée par heure prévue, avec l\'archive ; le tableau rend les 12 textes', async () => {
+  const { session } = await appeler('regie_session', { p_maitre: MAITRE_ESSAI });
+  const loin = await creerSoiree(5 * 86400e3, 1);
+  const pres = await creerSoiree(3 * 86400e3, 12);
   const avant = srv.journal.length;
-  const trouvees = await L.sonderSoirees(appeler);
-  assert.deepEqual(trouvees.map((p) => p.s), [a, c]);
-  assert.ok(srv.journal.length - avant <= c + L.ARRET_SONDAGE, 'arrêt après 4 numéros vides');
-  await srv.exec('delete from prive.soiree_questions; delete from prive.soirees;');
+  const r = await appeler('regie_soirees', { p_session: session });
+  assert.equal(srv.journal.length - avant, 1, 'un seul appel (plus de sondage)');
+  assert.equal(r.resultat, 'ok');
+  const liste = L.numeroter(r.soirees, Date.parse(r.t));
+  assert.deepEqual(liste.map((x) => [x.id, x.numero]), [[pres, 1], [loin, 2]], 'triée par heure prévue, pas par numéro');
+  assert.equal((await appeler('regie_soirees', { p_session: 'faux' })).resultat, 'session_refusee');
+  const t = await appeler('regie_tableau', { p_session: session, p_soiree: pres });
+  assert.equal(t.questions.length, 12);
+  assert.deepEqual(t.questions[4], { rang: 5, texte: 'Question 5 : quelle est la bonne réponse ?', posee: false });
+  assert.equal(t.salle_minutes, 30);
+  await srv.exec('delete from prive.soiree_questions; delete from prive.soirees; delete from prive.soiree_echecs;');
 });
 
 // ------------------------------------------------------------------------------------------------------------
@@ -415,6 +452,11 @@ test('page : connexion, mauvais puis bon code maître ; la préparation', async 
   await page.waitForSelector('#regie:not([hidden])');
   await attendreTexte('#titre-soiree', 'Préparer la 1re soirée');
   await attendreTexte('#prep-q-texte', T.pretes);
+  // La colonne des 12 questions : les textes viennent du tableau, avant même la première.
+  await attendre(async () => (await page.$$eval('#liste-questions li .t', (l) => l.map((x) => x.textContent))).length === 12, '12 rangées');
+  const textes = await page.$$eval('#liste-questions li .t', (l) => l.map((x) => x.textContent));
+  assert.deepEqual(textes, Array.from({ length: 12 }, (_, i) => `Question ${i + 1} : quelle est la bonne réponse ?`));
+  assert.deepEqual(await page.$$eval('#liste-questions li .m', (l) => l.map((x) => x.textContent)), Array(12).fill(''));
   assert.match(await txt('#sous-horloge'), /^heure du serveur · la soirée commence dans (59|1) /);
   assert.equal(await txt('#gros-bouton'), P.ouvrirSalle);
   assert.equal(await txt('#salle'), T.horsOndes);
@@ -455,11 +497,22 @@ test('page : la clé de lecture signée sur le Mac, déposée, puis oubliée ; l
 
 test('page : la salle, « Décaler » (un geste dont la réponse se perd n\'est jamais refait), « Commencer » au bon moment', async () => {
   assert.equal(await page.isDisabled('#gros-bouton'), true, '« Ouvrir la salle » éteint une heure d\'avance');
-  assert.match(await txt('#aide-bouton'), /^Disponible à \d\d:\d\d:\d\d\.$/);
-  await srv.passer(s1, 3600 - 240); // 4 minutes avant l'heure prévue
-  await attendre(async () => !(await page.isDisabled('#gros-bouton')), '« Ouvrir la salle » allumé à 5 minutes');
+  const h = Date.parse(await srv.val('select heure_prevue from prive.soirees where id = $1', [s1]));
+  assert.equal(await txt('#aide-bouton'), `Disponible à ${L.horloge(h - 30 * 60e3)}.`, 'SA-a : 30 minutes avant (salle_minutes du serveur)');
+  await srv.passer(s1, 3600 - 28 * 60); // 28 minutes avant l'heure prévue
+  await attendre(async () => !(await page.isDisabled('#gros-bouton')), '« Ouvrir la salle » allumé à 30 minutes');
+  // Le serveur refuse (son réglage a changé derrière la page, comme une horloge du Mac en avance) : la page le dit, puis
+  // le geste se reprend tout seul, sans rien doubler.
+  await page.route('**/rest/v1/rpc/regie_tableau', (route) => route.abort('internetdisconnected')); // la page garde son tableau
+  await srv.val(`select prive.soiree_regler('soiree_salle_minutes', 10)`);
   await page.click('#gros-bouton');
-  await attendreTexte('#salle', /^Salle : 0 téléphones$/);
+  await attendreTexte('#message-geste', P.refus.trop_tot_salle);
+  assert.equal(await srv.val('select etat from prive.soirees where id = $1', [s1]), 'prevue', 'rien de changé');
+  await capture('04a-salle-trop-tot', true);
+  await srv.val(`select prive.soiree_regler('soiree_salle_minutes', 30)`);
+  await page.unroute('**/rest/v1/rpc/regie_tableau');
+  await attendreTexte('#salle', /^Salle : 0 téléphones$/, 15000);
+  assert.equal(await srv.val('select count(*)::int from prive.soirees where id = $1 and salle_ouverte_le is not null', [s1]), 1);
   assert.equal(await srv.val('select etat from prive.soirees where id = $1', [s1]), 'salle');
   code = await codeActif();
   for (let i = 0; i < 20; i++) {
@@ -486,7 +539,7 @@ test('page : la salle, « Décaler » (un geste dont la réponse se perd n\'est 
     'décalé d\'une seule minute');
   await capture('04-salle', true);
   // L'heure arrive (on la fait passer) : « Commencer » s'allume.
-  await srv.passer(s1, 300);
+  await srv.passer(s1, 28 * 60 + 100);
   await signesDeVie();
   await attendre(async () => !(await page.isDisabled('#gros-bouton')), 'Commencer allumé');
   await page.click('#gros-bouton');
@@ -494,6 +547,8 @@ test('page : la salle, « Décaler » (un geste dont la réponse se perd n\'est 
   assert.equal(await srv.val('select etat from prive.soirees where id = $1', [s1]), 'en_cours');
   await attendreTexte('#q-statut', T.preteALire);
   await attendreTexte('#salle', /^Salle : 20 · en jeu : 20$/);
+  // « En direct depuis » part de « Commencer » (il y a quelques secondes), pas de l'heure prévue (il y a plus d'une minute).
+  assert.match(await txt('#sous-horloge'), /^heure du serveur · en direct depuis \d{1,2} s$/);
   await capture('05-question-1-prete');
 });
 
@@ -589,7 +644,11 @@ test('page : une soirée simulée jusqu\'à la question 12 (éliminations, en je
     } else {
       await attendreNombre(String(attendu), T.final, 'sans-faute');
     }
-    if (rang === 6) await capture('12-question-6', true);
+    if (rang === 6) {
+      const marques = await page.$$eval('#liste-questions li .m', (l) => l.map((x) => x.textContent));
+      assert.deepEqual(marques, [...Array(6).fill('✓'), ...Array(6).fill('')], 'questions 1 à 6 posées, la 6 finale');
+      await capture('12-question-6', true);
+    }
   }
   const sansFaute = telephones.filter((x) => x.enJeu).length;
   assert.equal(sansFaute, 2);
@@ -622,10 +681,13 @@ test('page : « Terminer » toujours confirmé (Échap = continuer), puis le mom
 });
 
 test('page : le rapport, à la demande, lisible, et copié en texte', async () => {
-  const avant = srv.journal.filter((j) => j.fonction === 'regie_rapport').length;
+  const rapports = () => srv.journal.filter((j) => j.fonction === 'regie_rapport').length;
+  const avant = rapports();
   await page.click('#voir-rapport');
-  await page.waitForSelector('#rapport:not([hidden])');
-  assert.equal(srv.journal.filter((j) => j.fonction === 'regie_rapport').length, avant + 1, 'un seul appel, à la demande');
+  // On attend le bon état (le rapport dessiné, jusqu'à la dernière rubrique), jamais un délai fixe.
+  await attendreTexte('#rapport-corps', /Participations : /, 15000);
+  await attendre(async () => !(await page.isDisabled('#voir-rapport')), 'appel du rapport fini');
+  assert.equal(rapports(), avant + 1, 'un seul appel, à la demande (aucun autre appel de la page ne demande le rapport)');
   const r = await txt('#rapport');
   for (const attendu of ['Le rapport de la 1re soirée', 'Participants : 20', 'Présents par minute', 'Maximum', 'Temps en ligne',
     'Sans-faute : 2', '1re soirée', '2e soirée', '3e soirée', '12. Question 12']) {
@@ -683,6 +745,7 @@ test('page : SL-R3 après la fin des résultats, puis deux soirées, puis il dis
   // La 2e soirée (une semaine plus loin) : la salle, Terminer, puis ses résultats finis (on fait passer 9 jours).
   const s2 = await srv.val(`select max(id) from prive.soirees`);
   const { session } = await appeler('regie_session', { p_maitre: MAITRE_ESSAI });
+  await srv.passer(s2, 7 * 86400 - 20 * 60); // 20 minutes avant son heure : la salle peut ouvrir (SA-a)
   assert.equal((await appeler('regie_geste', { p_session: session, p_soiree: s2, p_geste: 'salle' })).resultat, 'ok');
   assert.equal((await appeler('regie_geste', { p_session: session, p_soiree: s2, p_geste: 'terminer' })).resultat, 'ok');
   await srv.passer(s2, 9 * 86400);
