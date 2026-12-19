@@ -111,6 +111,7 @@ export const TEXTES_REGIE_PROVISOIRES = {
   cleIllisible: 'Ce fichier n’est pas une clé de signature RSA.',
   cleChampsManquants: 'Remplis l’identifiant de lecture et l’identifiant de la clé.',
   cleTropTot: 'Trop tôt : la clé se prépare le jour même, au plus 12 h avant la fin de la soirée.',
+  cleTropTard: 'Trop tard : cette soirée est passée.',
   cleRefusee: 'La base a refusé la clé.',
   disponibleQuandFinal: 'Disponible quand le nombre est final.',
   enPause: 'En pause',

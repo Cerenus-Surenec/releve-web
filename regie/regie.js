@@ -296,7 +296,7 @@ async function signerEtDeposer() {
   if (!etat.cle) return messageCle(P.cleIllisible);
   if (!etat.tableau || !etat.courante) return;
   const ech = L.echeanceCle(etat.tableau.heure_prevue, maintenant());
-  if (ech.erreur) return messageCle(P.cleTropTot);
+  if (ech.erreur) return messageCle(ech.erreur === 'trop_tard' ? P.cleTropTard : P.cleTropTot);
   const bouton = $('signer-cle');
   bouton.disabled = true;
   try {
