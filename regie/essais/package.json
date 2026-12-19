@@ -1,0 +1,13 @@
+{
+  "name": "releve-regie-essais",
+  "private": true,
+  "description": "Essais de la régie de la Soirée des lanternes (PGlite + navigateur sans tête). Rien ici n'est publié.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test regie.test.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "playwright-core": "1.63.0"
+  }
+}
