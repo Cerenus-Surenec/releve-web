@@ -20,6 +20,9 @@
      « Recrutement des Testeurs » est retiré de « Période d'essai »). « Mise à jour le » = le jour de la publication, avant
      l'envoi par les airs des conditions 1.11.
      Version des conditions 1.12 (AM-b) : P-AM1 à P-AM7, P-TR, P-DG1, P111-3a, P-QR-1, approuvés mot pour mot le 2 décembre 2026, 16 h 51
+     Version des conditions 1.14 (1G-a, Mes navettes pour tous) : P114-1 à P114-4, approuvés mot pour mot le 20 décembre 2026,
+     9 h 59, « ok 1.14, DT-a, FB-a » (claude/conditions-1-14-a-approuver.md, « Version relue »). « Mise à jour le » (DT-a) =
+     le 3 janvier 2027, jour de la publication, avant l'envoi par les airs des conditions 1.14.
      L'ancre #effacement est l'adresse donnée à Google pour la suppression : ne pas la renommer. -->
 <style>
 :root{--creme:#FFF4E6;--nuit:#121A38;--gris:#4A4766}
@@ -67,6 +70,9 @@ a{color:var(--nuit)}
   <h2>Le décompte sur l'écran verrouillé</h2>
   <p>Il est calculé dans ton téléphone, d'après l'horaire, quand l'app est ouverte, sur iPhone comme sur Android ; sur Android, il prend la forme d'une notification de Relève. Aucun serveur ne lui envoie de mise à jour. Tu peux le désactiver en tout temps.</p>
 
+  <h2>Mes navettes</h2>
+  <p>Les navettes que tu choisis et leurs rappels restent dans ton téléphone. Si la sauvegarde de ton téléphone est activée, ils y sont aussi copiés (dans ton compte Apple ou Google) ; le Concepteur n'y a pas accès. Les rappels sont programmés par ton téléphone, sans passer par un serveur ; sur Android, ils utilisent les alarmes exactes si tu les permets. Pour savoir si Mes navettes t'est offert et quelles journées suivent l'horaire de fin de semaine, l'app lit sur le serveur des renseignements communs à tous. Elle le fait quand tu l'ouvres et, si tu as des navettes, de temps en temps en arrière-plan, quand ton téléphone le permet. Le serveur ne reçoit donc jamais ni ton code ni tes navettes ; pour les journaux techniques, voir « Hébergement ».</p>
+
   <h2>Ton code d'activation (ton billet)</h2>
   <ul>
     <li>L'activation est enregistrée dans ton téléphone. Sur le serveur, seuls l'état du code (en attente, utilisé, expiré ou révoqué), ses dates de création et d'activation et son statut (statut de base, Ambassadeur ou Concepteur) sont conservés, sans lien avec ton identité ni avec ton téléphone. Si ton code a été copié ou partagé pour être envoyé par message, le serveur garde aussi la date de ce premier envoi. Si un accès a été retiré parce que ce n'était pas la personne prévue, il garde aussi qui l'a retiré (le garant ou le Concepteur).</li>
@@ -96,7 +102,7 @@ a{color:var(--nuit)}
   <p>Un signalement indique si une navette est passée en avance, à l'heure ou en retard. Il ne contient que le trajet, l'arrêt, l'heure prévue du passage, la date et ton choix. Aucun nom, matricule, identifiant de téléphone, position ni heure d'envoi n'est conservé.</p>
 
   <h2>Notifications</h2>
-  <p>Seul le téléphone du Concepteur reçoit des notifications venant du serveur : un billet créé, envoyé, renvoyé ou annulé, un accès retiré, une nouvelle inscription. Son adresse de notification est la seule enregistrée. Aucun autre téléphone n'en a une sur le serveur. Ces notifications ne contiennent aucun prénom, seulement la fin du code de la personne qui a créé le billet (par exemple « •••-8RT »), et passent par les services d'Expo et d'Apple. Le décompte de l'écran verrouillé, lui, ne vient pas du serveur.</p>
+  <p>Seul le téléphone du Concepteur reçoit des notifications venant du serveur : un billet créé, envoyé, renvoyé ou annulé, un accès retiré, une nouvelle inscription. Son adresse de notification est la seule enregistrée. Aucun autre téléphone n'en a une sur le serveur. Ces notifications ne contiennent aucun prénom, seulement la fin du code de la personne qui a créé le billet (par exemple « •••-8RT »), et passent par les services d'Expo et d'Apple. Le décompte de l'écran verrouillé et les rappels de Mes navettes, eux, ne viennent pas du serveur.</p>
 
   <h2>Période d'essai</h2>
   <p>Avant le lancement, Relève est mise à l'essai par les Testeurs, par TestFlight (Apple) et par un test fermé sur Google Play. Pour le test fermé sur Android, le Concepteur doit inscrire l'adresse du compte Google de chaque Testeur sur une liste privée de testeurs. Ces adresses ne servent que pendant la période d'essai : elles sont retirées à la fin de celle-ci, ou plus tôt si l'accès prend fin, et aucune adresse Google n'est demandée ensuite.</p>
@@ -123,7 +129,7 @@ a{color:var(--nuit)}
     <li><strong>Réponses aux questions pour entrer dans le groupe Relève :</strong> gardées par Facebook (Meta), selon ses règles ; le Concepteur ne choisit pas cette durée et ne les copie nulle part.</li>
     <li><strong>Ton nom transmis aux Ambassadeurs, si tu demandes ton code en entrant dans le groupe Relève :</strong> retiré de leur conversation sur Messenger dès que ton code est envoyé, et au plus tard 24 heures après ; Meta peut le garder selon ses règles.</li>
     <li><strong>Coordonnées d'un Testeur ou d'un Ambassadeur :</strong> gardées par le Concepteur dans ses contacts personnels seulement, pour la fin précise à laquelle la personne a consenti (les tests, ou le rôle d'Ambassadeur), jusqu'à ce qu'elle retire son consentement.</li>
-    <li><strong>Dans ton téléphone :</strong> ton activation, ton acceptation des conditions et tes réglages y restent jusqu'à ce que tu supprimes l'app. Si tu la réinstalles, l'ancien code est effacé.</li>
+    <li><strong>Dans ton téléphone :</strong> ton activation, ton acceptation des conditions, tes réglages et tes navettes y restent jusqu'à ce que tu supprimes l'app ; ses rappels sont alors retirés. Si tu réinstalles l'app, l'ancien code est effacé. Si la sauvegarde de ton téléphone est activée, tes navettes y sont aussi copiées ; cette copie suit les règles de ton compte Apple ou Google.</li>
   </ul>
 
   <h2 id="effacement">Tes droits et l'effacement</h2>
@@ -144,7 +150,7 @@ a{color:var(--nuit)}
   <h2>Nous joindre</h2>
   <p>Personne responsable de la protection des renseignements personnels : le Concepteur, Frédérick Thibeault (<a href="mailto:fred.thibeault@proton.me">fred.thibeault@proton.me</a>). Cette adresse sert à tes questions. Écrire ne donne pas de code d'activation.</p>
 
-  <p class="date">Mise à jour le 18 décembre 2026</p>
+  <p class="date">Mise à jour le 3 janvier 2027</p>
 </main>
 </body>
 </html>
