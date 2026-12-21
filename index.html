@@ -36,6 +36,14 @@
   Partie B (25-P1 à 25-P11, textes approuvés le 18 novembre 2026) : dans le navigateur intégré d'une
   messagerie (Messenger, Facebook, Instagram), un bandeau dit d'ouvrir le lien dans Safari ou dans le
   navigateur ; sur Android, un second bouton ouvre Google Play directement.
+  EX-a (EX-1b, EX-1d, EX-1e, EX-RM, textes EX-T1 à EX-T6, approuvés par Frédérick le 21 décembre 2026, 8 h 48) :
+  le lien d'un billet envoyé par message porte aussi son heure limite, après le code (« #H3M8RT.9yno » : un point,
+  puis les minutes depuis le 1er janvier 2026, 0 h UTC, en base 36 ; même format que l'app, `lienBilletMessage`).
+  Elle reste dans le téléphone, comme le code. Avant l'heure : la page dit « Il expire jeudi 14 h. » (EX-T1). Quinze
+  minutes après l'heure (la marge de l'horloge, EX-1e) : plus aucun code nulle part (ni écrit, ni copié, ni dans le
+  lien de Google Play, ni « Ouvrir Google Play directement »), le bandeau est caché, et la page dit quoi faire
+  (EX-T2 à EX-T6), avec « Installer Relève en attendant », sans code (EX-1d ; pas sur un ordinateur). Un ancien lien
+  (sans heure) ou une heure illisible : la page d'avant, à l'identique. L'adresse n'est jamais réécrite.
 -->
 <style>
 :root{--creme:#FFF4E6;--nuit:#121A38;--gris:#4A4766;--doux:rgba(18,26,56,.06);--peche:#FFE3C2}
@@ -47,6 +55,8 @@ main{min-height:100vh;min-height:100dvh;max-width:460px;margin:0 auto;display:fl
 @keyframes monte{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 .haut,.bas{animation:monte .55s cubic-bezier(.2,.9,.3,1) both}
 .bas{animation-delay:.12s}
+/* EX-RM : « Réduire les animations » : la page arrive sans mouvement */
+@media (prefers-reduced-motion: reduce){.haut,.bas{animation:none}}
 .haut{display:flex;flex-direction:column;gap:16px;padding:0 4px}
 .icone{width:84px;height:84px;border-radius:20px;box-shadow:0 10px 30px rgba(18,26,56,.18)}
 h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035em}
@@ -72,6 +82,9 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
   border:1.5px solid rgba(18,26,56,.35);color:var(--nuit);font-size:16px;font-weight:700;text-decoration:none;
   -webkit-tap-highlight-color:transparent}
 .pied a{color:var(--gris)}
+.haut .carte{margin-top:6px}
+/* EX-T5 : pleine largeur, 48 px de haut au moins ; au texte agrandi, il passe sur deux lignes, centrées */
+.attente{text-align:center;padding:8px 20px}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -82,6 +95,11 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
     <img class="icone" src="apple-touch-icon.png" alt="Icône de Relève" width="84" height="84">
     <h1 id="titre">Un collègue t'invite dans Relève.</h1>
     <p class="sous" id="sous">L'horaire des navettes de relève, toujours à portée de main.</p>
+    <!-- EX-T4 : le lien a expiré (EX-1d) -->
+    <div class="carte" id="carte-expire" hidden>
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#121A38" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2 2 0 0 0 0 4v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a2 2 0 0 0 0-4z"></path></svg>
+      <span>Demande un nouveau billet à la personne qui te l'a envoyé.</span>
+    </div>
   </div>
 
   <div class="bas">
@@ -92,6 +110,9 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
     </div>
     <p class="nip" id="nip" hidden><span id="nip-avant">Si l'app te le demande, ton code est</span> <b id="nip-valeur"></b><span id="nip-apres">. Il ne fonctionne qu'une fois, et seulement pour toi.</span></p>
     <p class="limite" id="limite" hidden>Ce lien est pour toi seulement. Il expire à l'heure écrite dans ton message.</p>
+    <!-- EX-T5 (bouton à contour, sans code) et EX-T6 : le lien a expiré -->
+    <a class="bouton-contour attente" id="installer-attente" href="#" role="button" hidden>Installer Relève en attendant</a>
+    <p class="limite" id="deja" hidden>Tu as déjà ouvert Relève avec ce billet&nbsp;? Tu n'as rien à faire.</p>
     <div class="secours" id="secours" hidden>
       <p>Google Play ne s'ouvre pas ?</p>
       <a class="bouton-contour" id="play-direct" href="#">Ouvrir Google Play directement</a>
@@ -112,13 +133,93 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
   var TESTFLIGHT = null;  // l'ancien lien public du pilote est retiré (9 déc. 2026)
   var PLAY = 'https://play.google.com/store/apps/details?id=com.freeed.releve';
 
+  // ——— LIEN : début (ce bloc est lu tel quel par tests/lien.test.mjs : il ne touche pas à la page) ———
   // Même alphabet que les codes du serveur : ni I, L, O, 0 ni 1 (trop faciles à confondre).
   var ALPHABET = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$/;
+  // EX-a : l'heure limite, après le code et un point : les minutes depuis le 1er janvier 2026, 0 h (temps universel),
+  // en base 36. Même format que l'app (src/accueil/nip.ts, lienBilletMessage) ; mêmes exemples dans les deux tests.
+  var EPOQUE_LIEN = Date.UTC(2026, 0, 1);
+  // EX-1e : le code est caché 15 minutes après l'heure limite (une horloge un peu en avance ne cache jamais un bon billet).
+  var MARGE_HORLOGE = 15 * 60000;
+  // Mêmes mots que l'app (src/accueil/heures.ts) : la page écrit l'heure exactement comme le message.
+  var JOURS = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi'];
+  var MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
+  var INSECABLE = '\u00a0';
 
-  function lireNip() {
-    var brut = decodeURIComponent((location.hash || '').slice(1)).toUpperCase().replace(/[^A-Z0-9]/g, '');
-    return ALPHABET.test(brut) ? brut : null;
+  // « #H3M8RT » (ancien lien) ou « #H3M8RT.9yno » (EX-a) → { nip, limite }. Une heure absente ou illisible : null,
+  // et la page fait comme pour un ancien lien (jamais un code caché par erreur).
+  function lireLien(hash) {
+    var brut = '';
+    try { brut = decodeURIComponent((hash || '').replace(/^#/, '')); } catch (e) { brut = (hash || '').replace(/^#/, ''); }
+    var point = brut.lastIndexOf('.');
+    var partieCode = point >= 0 ? brut.slice(0, point) : brut;
+    var partieHeure = point >= 0 ? brut.slice(point + 1) : null;
+    var code = partieCode.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    var nip = ALPHABET.test(code) ? code : null;
+    var limite = null;
+    if (nip && partieHeure !== null && /^[0-9a-z]{1,7}$/i.test(partieHeure)) {
+      limite = new Date(EPOQUE_LIEN + parseInt(partieHeure.toLowerCase(), 36) * 60000);
+    }
+    return { nip: nip, limite: limite };
   }
+
+  // EX-1e : le lien a expiré (heure limite + 15 minutes passée, selon l'horloge du téléphone)
+  function aExpire(limite, maintenant) {
+    return !!limite && maintenant.getTime() >= limite.getTime() + MARGE_HORLOGE;
+  }
+
+  // L'heure à Québec, quel que soit le fuseau du téléphone ; null sans Intl (ou sans le fuseau de Québec).
+  function heureQuebec(date) {
+    try {
+      if (typeof Intl === 'undefined' || !Intl.DateTimeFormat) return null;
+      var parties = new Intl.DateTimeFormat('en-US', {
+        timeZone: 'America/Toronto', weekday: 'short', year: 'numeric', month: 'numeric', day: 'numeric',
+        hour: 'numeric', minute: 'numeric', hourCycle: 'h23',
+      }).formatToParts(date);
+      var v = {};
+      for (var i = 0; i < parties.length; i++) v[parties[i].type] = parties[i].value;
+      var js = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(v.weekday);
+      var h = {
+        annee: parseInt(v.year, 10), mois: parseInt(v.month, 10) - 1, jour: parseInt(v.day, 10),
+        heure: parseInt(v.hour, 10) % 24, minute: parseInt(v.minute, 10), jourSemaine: js,
+      };
+      if (js < 0 || isNaN(h.annee) || isNaN(h.mois) || isNaN(h.jour) || isNaN(h.heure) || isNaN(h.minute)) return null;
+      h.numeroJour = Math.round(Date.UTC(h.annee, h.mois, h.jour) / 86400000);
+      return h;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // « 14 h », « 14 h 32 », « 0 h 05 » : comme texteHeure de l'app, avec des espaces insécables (jamais coupé)
+  function texteHeure(h) {
+    var t = h.minute === 0 ? h.heure + ' h' : h.heure + ' h ' + (h.minute < 10 ? '0' : '') + h.minute;
+    return t.replace(/ /g, INSECABLE);
+  }
+
+  // « jeudi 14 h » : comme texteLimiteMessage de l'app (le message et la page disent la même heure)
+  function texteLimite(h) {
+    return JOURS[h.jourSemaine] + ' ' + texteHeure(h);
+  }
+
+  // EX-T1 : avant l'heure ; null sans Intl (la page garde alors 25-P8, EX-1a)
+  function phraseAvant(limite) {
+    var h = heureQuebec(limite);
+    return h ? 'Ce lien est pour toi seulement. Il expire ' + texteLimite(h) + '.' : null;
+  }
+
+  // EX-T3 : après ; ouvert 6 jours ou plus après l'heure limite, la date (« jusqu'au 24 décembre, 14 h. ») ;
+  // null sans Intl (la ligne n'est pas écrite, le code reste caché)
+  function phraseApres(limite, maintenant) {
+    var h = heureQuebec(limite);
+    var m = heureQuebec(maintenant);
+    if (!h || !m) return null;
+    if (m.numeroJour - h.numeroJour >= 6) {
+      return "Il était valide jusqu'au " + (h.jour === 1 ? '1er' : h.jour) + INSECABLE + MOIS[h.mois] + ', ' + texteHeure(h) + '.';
+    }
+    return "Il était valide jusqu'à " + texteLimite(h) + '.';
+  }
+  // ——— LIEN : fin ———
 
   var ua = navigator.userAgent || '';
   var iphone = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -126,10 +227,39 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
   // Le navigateur intégré d'une messagerie (Messenger, Facebook, Instagram) : le magasin risque de ne pas s'ouvrir.
   var integre = /FBAN|FBAV|FB_IAB|FBIOS|Messenger|Instagram/i.test(ua);
 
-  var nip = lireNip();
+  var lu = lireLien(location.hash);
+  var nip = lu.nip;
   var bouton = document.getElementById('installer');
   var titre = document.getElementById('titre');
   var carteTexte = document.getElementById('carte-texte');
+
+  // ——— EX-1d : le lien a expiré. Le code n'est écrit, copié ni envoyé nulle part : on s'arrête ici. ———
+  if (nip && aExpire(lu.limite, new Date())) {
+    nip = null;
+    titre.textContent = 'Ce lien a expiré.'; // EX-T2
+    var apres = phraseApres(lu.limite, new Date()); // EX-T3
+    if (apres) document.getElementById('sous').textContent = apres;
+    else document.getElementById('sous').hidden = true;
+    document.getElementById('carte-expire').hidden = false; // EX-T4
+    document.getElementById('carte').hidden = true;
+    bouton.hidden = true;
+    var attente = document.getElementById('installer-attente'); // EX-T5, sans code ; pas sur un ordinateur
+    if (iphone && APP_STORE) { attente.href = APP_STORE; attente.hidden = false; }
+    else if (android) { attente.href = PLAY; attente.hidden = false; }
+    else attente.parentNode.removeChild(attente);
+    document.getElementById('deja').hidden = false; // EX-T6
+    return; // ni bandeau, ni code, ni lien de Google Play, ni « Ouvrir Google Play directement »
+  }
+
+  // Page laissée ouverte, puis revue après l'heure (retour du magasin, autre onglet) : elle se recharge pour
+  // l'expliquer. L'adresse ne change pas ; seulement une fois, et seulement si le lien a vraiment expiré entre-temps.
+  function revoir() {
+    if (nip && aExpire(lu.limite, new Date())) location.reload();
+  }
+  if (nip && lu.limite) {
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) revoir(); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) revoir(); });
+  }
 
   // 25-P1 et 25-P2 : le bandeau du navigateur intégré, en haut de la page.
   if (integre && (iphone || android)) {
@@ -155,6 +285,9 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
     }
     if (iphone || android) {
       document.getElementById('nip').hidden = false;
+      // EX-T1 (EX-1b) : l'heure du message, pour les nouveaux liens ; un ancien lien garde 25-P8 tel quel.
+      var avant = lu.limite ? phraseAvant(lu.limite) : null;
+      if (avant) document.getElementById('limite').textContent = avant;
       document.getElementById('limite').hidden = false; // 25-P8
     }
   }
@@ -173,6 +306,10 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
         'intent://details?id=com.freeed.releve&referrer=' + encodeURIComponent('nip=' + nip) +
         '#Intent;scheme=market;package=com.android.vending;end';
       document.getElementById('secours').hidden = false;
+      // EX-1e : jamais le code dans Google Play une fois le lien expiré (page restée ouverte).
+      document.getElementById('play-direct').addEventListener('click', function (e) {
+        if (aExpire(lu.limite, new Date())) { e.preventDefault(); location.reload(); }
+      });
     }
   } else {
     // 25-P10 : sur un ordinateur.
@@ -213,6 +350,8 @@ h1{margin:0;font-size:40px;line-height:1.02;font-weight:800;letter-spacing:-.035
   bouton.addEventListener('click', function (e) {
     if (!nip) return; // pas de billet : le lien s'ouvre normalement
     e.preventDefault();
+    // EX-1e : l'heure est passée pendant que la page restait ouverte : on n'envoie pas le code, on explique.
+    if (aExpire(lu.limite, new Date())) { location.reload(); return; }
     var partir = function () { location.href = lien; };
     var delai = setTimeout(partir, 900); // le magasin s'ouvre même si la copie tarde
     copier('RELEVE-NIP:' + nip).then(
