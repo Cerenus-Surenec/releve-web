@@ -18,3 +18,8 @@ RELEVE_DEPOT=/chemin/vers/releve npm test      # CHROME=/chemin/vers/chrome si C
 ```
 
 La clé RSA des essais est générée à chaque fois ; aucune vraie clé de Mux, aucun secret.
+
+## La régie d'essai (branche regie-essai)
+
+`node regie/construire-essai.mjs <dossier>` met la page en un seul fichier, `Regie-essai.html`, à ouvrir d'un double clic (Chrome).
+Il refuse la vraie base, une clé secrète et des réglages vides. Essai : `un-seul-fichier.test.mjs`.
