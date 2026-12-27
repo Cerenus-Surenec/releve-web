@@ -19,8 +19,8 @@ const P = L.TEXTES_REGIE_PROVISOIRES;
 // passe, le code maître, la clé de signature de Mux ou la clé du flux.
 // ---------------------------------------------------------------------------------------------------------------
 const REGLAGES = {
-  adresse: '',      // ex. https://xxxxxxxx.supabase.co
-  clePubliable: '', // ex. sb_publishable_…
+  adresse: 'https://ywtkqhspadkjobwjcphn.supabase.co',
+  clePubliable: 'sb_publishable_NJfjYiID0UMGp01VRxHM4w__UmowTLp',
 };
 // Les essais (navigateur sans tête, essais/regie.test.mjs) posent leurs propres réglages avant le chargement de la
 // page, pour parler à leur serveur local (PGlite). Rien d'autre ne lit cette valeur.

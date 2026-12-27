@@ -233,7 +233,10 @@ test('aucun texte provisoire ne double un texte des maquettes, et aucun secret d
   const maquettes = new Set(aplatir(T));
   for (const p of aplatir(P)) assert.ok(!maquettes.has(p), `« ${p} » est déjà un texte des maquettes`);
   for (const f of ['../index.html', '../regie.js', '../logique.js']) {
-    const contenu = readFileSync(join(ici, f), 'utf8');
+    // Branche `regie-essai` : la seule adresse permise en plus est celle du projet d'essai, une seule fois (jamais la vraie base).
+    const brut = readFileSync(join(ici, f), 'utf8');
+    assert.doesNotMatch(brut, /aibjslmnszthvwqtncpu/, `${f} : jamais la vraie base`);
+    const contenu = brut.replace("adresse: 'https://ywtkqhspadkjobwjcphn.supabase.co'", "adresse: ''");
     assert.doesNotMatch(contenu, /sb_secret_|PRIVATE KEY-----[A-Za-z0-9]/, `${f} : aucun secret`);
     assert.doesNotMatch(contenu, /\b(localStorage|sessionStorage|indexedDB|caches)\s*\.|document\.cookie\s*=/, `${f} : rien gardé dans le navigateur`);
     // Permis : les adresses de documentation (dans les commentaires), et, dans la politique de sécurité, la base
@@ -429,6 +432,7 @@ const attendreNombre = (n, etiquette, mots) => attendre(async () => await visibl
 
 test('page : sans réglages de base, elle le dit et ne fait rien', async () => {
   const p = await navigateur.newPage({ viewport: { width: 860, height: 700 } });
+  await p.addInitScript(() => { globalThis.REGLAGES_REGIE_ESSAI = { adresse: '', clePubliable: '' }; });
   await p.goto(`${srv.adresse}/regie/`);
   await p.waitForFunction(() => document.querySelector('#message-connexion')?.textContent.length > 0);
   assert.equal(await p.textContent('#message-connexion'), P.pasReliee);
