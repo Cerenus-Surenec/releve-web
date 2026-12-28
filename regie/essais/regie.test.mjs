@@ -140,7 +140,7 @@ test('le gros bouton : un seul geste à la fois, au bon moment', () => {
   // Le nombre final : allumé.
   assert.equal(L.boutonPrincipal({ ...base, etat: 'en_cours', question: q(o, true), a_lire: { ...aLire, rang: 4 } }, o + 21e3).actif, true);
   // Pause : rien.
-  assert.equal(L.boutonPrincipal({ ...base, etat: 'pause', question: q(o, true), a_lire: aLire }, o + 30e3).geste, null);
+  assert.equal(L.boutonPrincipal({ ...base, etat: 'pause', question: q(o, true), a_lire: aLire }, o + 30e3).geste, 'reprendre', '6c : en pause, le gros bouton reprend');
   // La 12e, finale : « Terminer, c'est à droite ».
   const douze = { ...q(o, true), rang: 12 };
   assert.equal(L.boutonPrincipal({ ...base, etat: 'en_cours', question: douze }, o + 30e3).texte, 'Terminer, c’est à droite');
@@ -570,10 +570,14 @@ const places = () => page.evaluate(() => ['#q-texte', '#q-choix li:nth-child(1)'
 let placesALire;
 
 test('page : double clic sur « Question suivante » → une seule question ; 3… 2… 1… Lis ! ; le décompte de 10 s', async () => {
-  placesALire = await places();
+  // 6c : avant la question 1, c'est l'ouverture de Fred qui est à l'écran
+  assert.match(await txt('#parole-texte'), /^Bonsoir tout le monde !.*on est 20 dans la salle\..*Question numéro un !$/);
+  const bouton = (await places())[4];
   await page.dblclick('#gros-bouton');
   await attendre(() => visible('#q-rebours'), 'compte à rebours visible');
-  assert.deepEqual(await places(), placesALire, 'rien ne bouge au compte à rebours');
+  assert.equal(await visible('#parole'), false);
+  placesALire = await places();
+  assert.deepEqual(placesALire[4], bouton, 'le bouton ne bouge jamais');
   await attendre(async () => (await txt('#q-rebours-chiffre').catch(() => '')).match(/^[123]$/), 'compte à rebours');
   await capture('06-compte-a-rebours');
   assert.equal(await srv.val('select count(*)::int from prive.soiree_questions where soiree = $1 and ouverte_le is not null', [s1]), 1,
@@ -615,7 +619,12 @@ test('page : le nombre qui passent, provisoire puis final ; un geste refusé se 
   assert.equal(await txt('#q-nombre-aide'), T.tuPeuxLAnnoncer);
   assert.equal(await page.isDisabled('#gros-bouton'), false, '« Question suivante » allumé quand le nombre est final');
   assert.match(await txt('#salle'), /en jeu : 17$/);
-  assert.deepEqual(await places(), placesALire, 'ni quand le nombre est final');
+  assert.deepEqual((await places()).slice(1), placesALire.slice(1), 'les choix et le bouton ne bougent pas non plus quand le nombre est final');
+  // Le nombre de personnes d'abord et en gros, le pourcentage en petit (Frédérick, 28 décembre 2026)
+  assert.deepEqual(await page.$$eval('#q-choix .pourcent', (l) => l.map((x) => [x.querySelector('.n').textContent, x.querySelector('small').textContent.replace(/\s/g, ' ')])),
+    [['17', '85 %'], ['3', '15 %'], ['0', '0 %']]);
+  assert.equal(await txt('#consigne'), 'Touche le bouton quand Fred dit « Question numéro deux ».');
+  assert.match(await txt('#q-dire'), /Question numéro deux\.$/);
   await capture('10-nombre-final');
   // Le bas de la fourchette visée (fenêtre de 700 à 900 px à côté d'OBS) : tout tient, rien ne déborde.
   await page.setViewportSize({ width: 720, height: 1000 });
@@ -627,7 +636,8 @@ test('page : le nombre qui passent, provisoire puis final ; un geste refusé se 
   await srv.exec(`update prive.soirees set etat = 'pause' where id = ${s1}`);
   await page.click('#gros-bouton');
   await attendreTexte('#message-geste', 'Ce geste n’est pas possible maintenant (la soirée est en pause).');
-  await attendreTexte('#gros-bouton', P.enPause);
+  await attendreTexte('#gros-bouton', T.reprendre);
+  assert.equal(await txt('#consigne'), 'Touche « Reprendre » quand c’est réglé.');
   assert.equal(await srv.val('select count(*)::int from prive.soiree_questions where soiree = $1 and ouverte_le is not null', [s1]), 1);
   await capture('11-geste-refuse');
   await page.click('#pause'); // « Reprendre »
@@ -658,11 +668,13 @@ test('page : une soirée simulée jusqu\'à la question 12 (éliminations, en je
     const attendu = telephones.filter((x) => x.enJeu).length;
     const oracle = await srv.val('select prive.soiree_passent($1, $2)', [s1, rang]);
     assert.equal(oracle, attendu);
-    if (rang < 12) {
+    if (rang === 11) {
+      await attendreTexte('#parole-texte', /Vous étiez 20 au début\. Vous êtes 3\..*Question numéro douze\.$/);
+    } else if (rang < 12) {
       await attendreNombre(String(attendu), T.final, `question ${rang + 1}`);
       await attendreTexte('#salle', `en jeu : ${attendu}`);
     } else {
-      await attendreNombre(String(attendu), T.final, 'sans-faute');
+      await attendreTexte('#parole-texte', 'Ce soir, on était');
     }
     if (rang === 6) {
       const marques = await page.$$eval('#liste-questions li .m', (l) => l.map((x) => x.textContent));
@@ -672,19 +684,35 @@ test('page : une soirée simulée jusqu\'à la question 12 (éliminations, en je
   }
   const sansFaute = telephones.filter((x) => x.enJeu).length;
   assert.equal(sansFaute, 2);
-  await attendreTexte('#q-nombre-mots', 'sans-faute ·');
-  assert.equal(await txt('#q-nombre-n'), '2');
-  assert.equal(await txt('#q-nombre-aide'), T.annonceLe);
-  assert.equal(await txt('#gros-bouton'), T.terminerADroite);
-  assert.equal(await page.isDisabled('#gros-bouton'), true);
-  assert.equal(await txt('#aide-bouton'), T.disAuRevoir);
+    // 6c : le dévoilement prend la place de la question, puis le même bouton mène jusqu'à « Terminer »
+  await attendre(() => visible('#parole'), 'le dévoilement');
+  assert.match(await txt('#parole-texte'), /^Ce soir, on était 20\..*2 ! 2 sans-faute !/);
+  assert.equal(await txt('#gros-bouton'), 'Le film est parti');
   const liste = await page.$$eval('#liste-questions li .m', (l) => l.map((x) => x.textContent));
   assert.deepEqual(liste, Array(12).fill('✓'));
   await capture('13-sans-faute', true);
 });
 
+test('page : la fin en quatre crans, sur le même bouton ; un double clic n\'en saute jamais un', async () => {
+  await page.dblclick('#gros-bouton');
+  await attendreTexte('#consigne', /^Le film joue\. Dans \d+ s : « Moi en direct » dans OBS\.$/);
+  assert.equal(await page.isDisabled('#gros-bouton'), true, 'éteint pendant le film des gagnants');
+  assert.match(await txt('#parole-texte'), /^Merci\. Pour vrai\. 20 personnes, un \S+ soir/);
+  await capture('13b-mot-de-la-fin');
+  await attendre(async () => !(await page.isDisabled('#gros-bouton')), 'le film des gagnants est fini', 30000);
+  assert.equal(await txt('#gros-bouton'), 'Fred est à l’écran');
+  await page.dblclick('#gros-bouton');
+  await attendreTexte('#consigne', 'Après « Bonne nuit ! »');
+  await page.waitForTimeout(1600);
+  await page.click('#gros-bouton');
+  await attendreTexte('#consigne', /^Le film joue\. Attends \d+ s\.$/);
+  await attendre(async () => !(await page.isDisabled('#gros-bouton')), '« Terminer » allumé après 25 s', 30000);
+  assert.equal(await txt('#consigne'), 'Touche « Terminer la soirée… », puis confirme.');
+  assert.equal(await srv.val('select etat from prive.soirees where id = $1', [s1]), 'en_cours', 'rien n\'est terminé tout seul');
+});
+
 test('page : « Terminer » toujours confirmé (Échap = continuer), puis le moment des lanternes', async () => {
-  await page.click('#terminer');
+  await page.click('#gros-bouton');
   await attendre(() => page.evaluate(() => document.querySelector('#dialogue-terminer').open), 'confirmation ouverte');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'continuer', '« Continuer la soirée » a le focus');
   await capture('14-terminer-confirmation');

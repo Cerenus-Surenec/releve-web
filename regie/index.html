@@ -141,7 +141,7 @@
   .nom-choix { font-size: 19px; font-weight: 600; }
   .etiquette-bonne { display: block; font-size: 13px; font-weight: 700; color: var(--vert); }
   .pourcent { min-width: 74px; font-size: 22px; font-weight: 800; text-align: right; }
-  .pourcent small { display: block; font-size: 13px; font-weight: 500; color: var(--doux); }
+  .pourcent small { font-size: 13px; font-weight: 500; color: var(--doux); }
   /* La question ne bouge JAMAIS pendant qu'on la lit (essai réel, 28 décembre 2026) : le compte à rebours, le « Lis ! », les
      10 secondes et le nombre qui passent partagent une seule place, au-dessus d'elle. Les trois y sont superposés, cachés
      sans perdre leur hauteur : la place garde toujours celle du plus grand. */
@@ -205,6 +205,78 @@
   table.questions { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 6px; }
   table.questions th, table.questions td { text-align: left; padding: 6px 4px; border-top: 1px solid var(--ligne); vertical-align: top; }
   table.questions th { color: var(--doux); font-weight: 600; }
+
+  /* 6c (28 décembre 2026) : l'écran du direct. Il est recopié sur le grand écran devant Fred : en haut, ce que Fred lit, en
+     très gros ; en bas, la consigne et le gros bouton de la personne en régie. Tout tient sans défiler, et tout grandit avec
+     la fenêtre (--u). */
+  .direct { --u: min(1vw, 1.75vh); }
+  body.direct { overflow: hidden; }
+  body.direct .barre { padding: calc(.5 * var(--u)) calc(1.4 * var(--u)); }
+  body.direct #horloge { font-size: calc(2.6 * var(--u)); }
+  body.direct .marque, body.direct #sous-horloge, body.direct #q-nombre-mots { display: none; }
+  body.direct main { height: calc(100dvh - var(--haut-barre, 64px)); }
+  body.direct #regie { display: flex; flex-direction: column; height: 100%; gap: 0; padding: calc(.8 * var(--u)) calc(1.4 * var(--u)) calc(.6 * var(--u)); }
+  body.direct .colonne-principale { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: calc(.8 * var(--u)); }
+  body.direct #zone-rapport, body.direct #titre-liste, body.direct #liste-questions, body.direct #aide-bouton,
+  body.direct #pause-aide, body.direct #decaler-aide { display: none; }
+
+  #parole { flex: 1; min-height: 0; overflow: hidden; display: flex; gap: calc(2 * var(--u)); align-items: center; }
+  #parole-texte { flex: 1; max-height: 100%; }
+  #parole-texte p { margin: 0 0 .5em; line-height: 1.24; font-weight: 600; }
+  #parole-texte p:last-child { margin: 0; }
+  #parole strong, #q-dire strong { color: var(--or); font-weight: 800; }
+  #parole em { color: var(--doux); font-size: .7em; }
+  #parole-minuterie { font-size: calc(4.4 * var(--u)); font-weight: 800; color: var(--or); white-space: nowrap; }
+
+  body.direct #question { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: calc(1 * var(--u)) calc(1.4 * var(--u)); }
+  body.direct .tete-question h2 { font-size: calc(1.7 * var(--u)); }
+  body.direct .statut-question { font-size: calc(1.3 * var(--u)); }
+  /* Le haut a une hauteur fixe : les choix et le bouton ne bougent jamais. Pendant la lecture, la question y est en gros ;
+     une fois le temps fini, elle rapetisse et laisse la place à ce que Fred dit. */
+  body.direct .haut-question { flex: 1; min-height: 0; overflow: hidden; display: grid;
+    grid-template-columns: calc(17 * var(--u)) minmax(0, 1fr); column-gap: calc(1.8 * var(--u)); padding: calc(.6 * var(--u)) 0; }
+  body.direct .zone-temps { margin: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+  .a-lire { min-height: 0; display: flex; flex-direction: column; justify-content: center; }
+  body.direct .grand-chiffre { font-size: calc(10 * var(--u)); line-height: 1; margin: 0; }
+  body.direct .grand-chiffre.lis { font-size: calc(7.4 * var(--u)); line-height: calc(10 * var(--u)); }
+  body.direct .decompte { justify-content: center; margin: 0; }
+  body.direct .decompte strong { font-size: calc(10 * var(--u)); line-height: 1; color: var(--or); }
+  body.direct .decompte strong.fin { color: var(--rouge-doux); }
+  body.direct .zone-temps .petit, body.direct #q-decompte-mots { display: none !important; }
+  body.direct .nombre-passent { padding: calc(.5 * var(--u)); font-size: calc(1.5 * var(--u)); font-weight: 700; text-align: center; }
+  body.direct .nombre-passent .n { display: block; font-size: calc(5 * var(--u)); }
+  body.direct .nombre-passent .etiquette { display: block; font-size: calc(1.7 * var(--u)); }
+  body.direct .texte-question { flex: none; font-size: calc(3.3 * var(--u)); line-height: 1.2; margin: calc(.6 * var(--u)) 0; }
+  body.direct .apres .texte-question { font-size: calc(1.6 * var(--u)); font-weight: 600; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: calc(.4 * var(--u)) 0; }
+  #q-dire { flex: 1; min-height: 0; overflow: hidden; }
+  #q-dire p { margin: 0 0 .35em; line-height: 1.22; font-weight: 700; }
+  #q-dire p.attente { color: var(--doux); font-weight: 600; }
+  body.direct .choix { flex: none; gap: calc(.6 * var(--u)); }
+  body.direct .choix li { grid-template-columns: calc(3 * var(--u)) 1fr auto; min-height: calc(5.4 * var(--u)); padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); }
+  body.direct .lettre, body.direct .nom-choix { font-size: calc(2.7 * var(--u)); line-height: 1.12; }
+  body.direct .etiquette-bonne { font-size: calc(1.1 * var(--u)); }
+  body.direct #q-reponses { margin: calc(.4 * var(--u)) 0 0; font-size: calc(1.4 * var(--u)); }
+  /* Le nombre de personnes d'abord, le pourcentage en petit (Frédérick, 28 décembre 2026) */
+  body.direct .pourcent { display: flex; align-items: baseline; justify-content: flex-end; gap: calc(.8 * var(--u)); font-size: calc(3.8 * var(--u)); line-height: 1; }
+  body.direct .pourcent small { font-size: calc(1.5 * var(--u)); min-width: 3.2em; }
+
+  /* La régie : une consigne, un bouton */
+  body.direct .gros-bouton-zone { flex: none; margin: 0; }
+  .consigne { font-size: 19px; font-weight: 700; margin: 0 0 10px; color: var(--doux); }
+  .agir .consigne { color: var(--texte); }
+  body.direct .gros-bouton-zone { display: grid; grid-template-columns: 1fr 38%; align-items: center; column-gap: calc(1.4 * var(--u));
+    padding: calc(.8 * var(--u)) calc(1.2 * var(--u)); border-radius: 16px; background: #0E1838; border: 3px solid var(--ligne); }
+  body.direct .gros-bouton-zone.agir { border-color: var(--or); }
+  body.direct .consigne { font-size: calc(1.9 * var(--u)); line-height: 1.25; margin: 0; min-height: 2.5em; display: flex; align-items: center; }
+  body.direct #gros-bouton { min-height: calc(5.4 * var(--u)); font-size: calc(2.2 * var(--u)); }
+  body.direct #message-geste { grid-column: 1 / -1; margin: 0; }
+  body.direct #message-geste:empty { display: none; }
+  body.direct .colonne-droite { flex: none; flex-direction: row; justify-content: flex-end; align-items: center; gap: 10px; padding: calc(.6 * var(--u)) 0 0; background: none; }
+  body.direct .gestes-rares { display: flex; }
+  body.direct .colonne-droite button { width: auto; min-height: 36px; padding: 4px 14px; font-size: 14px; }
+  body.direct .terminer-zone { margin: 0; padding: 0; border: 0; }
+  body.direct #terminer { min-height: 36px; border-width: 1px; }
+  body.direct #prep { position: fixed; inset: 80px 60px auto; z-index: 5; max-height: 75vh; overflow: auto; border: 2px solid var(--or); }
 </style>
 </head>
 <body>
@@ -280,17 +352,13 @@
         <div class="ce-soir"><p class="titre-section" id="ce-soir-titre"></p><div id="ce-soir-ligne" class="chiffres"></div></div>
       </div>
 
-      <!-- La salle : la première phrase (30i-2) -->
-      <div id="premiere" class="carte" hidden>
-        <p class="titre-section" id="premiere-titre"></p>
-        <p class="phrase" id="premiere-phrase"></p>
-        <p class="petit" id="premiere-aide"></p>
-        <p class="petit" id="premiere-cle"></p>
-      </div>
+      <!-- 6c : ce que Fred dit, quand il n'y a pas de question à lire (l'ouverture, le dévoilement, le mot de la fin) -->
+      <div id="parole" class="carte" hidden><div id="parole-texte"></div><div id="parole-minuterie" class="chiffres" hidden></div></div>
 
       <!-- La question (33e-1 à 33e-5) -->
       <div id="question" class="carte" hidden>
         <div class="tete-question"><h2 id="q-titre"></h2><span class="statut-question" id="q-statut"></span></div>
+        <div class="haut-question" id="q-haut">
         <div class="zone-temps" id="q-temps">
           <div id="q-rebours" hidden><div class="grand-chiffre chiffres" id="q-rebours-chiffre"></div><p class="petit" id="q-rebours-aide"></p></div>
           <div id="q-decompte" hidden>
@@ -302,7 +370,11 @@
             <p class="petit" id="q-nombre-aide"></p>
           </div>
         </div>
-        <p class="texte-question" id="q-texte"></p>
+        <div class="a-lire">
+          <p class="texte-question" id="q-texte"></p>
+          <div id="q-dire" hidden></div>
+        </div>
+        </div>
         <ul class="choix" id="q-choix"></ul>
         <p id="q-reponses" class="petit chiffres"></p>
       </div>
@@ -317,6 +389,7 @@
       <div id="aucune" class="carte" hidden><p id="aucune-texte"></p></div>
 
       <div class="gros-bouton-zone" id="gros-bouton-zone">
+        <p class="consigne" id="consigne" role="status"></p>
         <button id="gros-bouton" type="button"></button>
         <div id="aide-bouton" class="chiffres"></div>
         <div id="message-geste" role="status"></div>
@@ -339,6 +412,7 @@
       <p class="titre-section" id="titre-liste"></p>
       <ol id="liste-questions"></ol>
       <div class="gestes-rares">
+        <button id="cle-direct" class="bouton-second" type="button" hidden></button>
         <button id="pause" class="bouton-second" type="button" hidden></button>
         <p class="petit" id="pause-aide" hidden></p>
         <button id="decaler" class="bouton-second" type="button" hidden></button>

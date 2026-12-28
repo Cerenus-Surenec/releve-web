@@ -45,6 +45,8 @@ const etat = {
   enVol: false,           // un geste est en route : aucun autre ne part
   cle: null,              // la clé de signature, en octets PKCS#8, le temps de signer seulement
   rapport: null,
+  suivi: null,            // 6c : ce que la page retient pour les textes de Fred
+  cleOuverte: false,
   minuterieTableau: null,
   minuterieSondage: null,
   minuterieMessage: null,
@@ -90,6 +92,7 @@ function afficherConnexion(message = '') {
   etat.tableau = null;
   etat.rapport = null;
   montrer($('regie'), false);
+  document.body.classList.remove('direct');
   montrer($('connexion'), true);
   messageConnexion(message);
   $('code-maitre').value = '';
@@ -507,7 +510,11 @@ function rendreBandes(now) {
 function rendrePrep(t, now) {
   const prevue = t.etat === 'prevue';
   const cle = L.etatCle(t, now);
-  const voirPrep = prevue || (t.etat === 'salle' && !cle.deposee);
+  // Salle ouverte sans clé : la clé se dépose encore, mais elle ne cache pas le texte de Fred (petit bouton, en bas)
+  const cleManque = t.etat === 'salle' && !cle.deposee;
+  montrer($('cle-direct'), cleManque);
+  texte($('cle-direct'), P.cleDirect);
+  const voirPrep = prevue || (cleManque && etat.cleOuverte);
   montrer($('prep'), voirPrep);
   if (!voirPrep) return;
   texte($('prep-titre'), T.preparerLaSoiree);
@@ -547,17 +554,97 @@ function rendrePrep(t, now) {
   }));
 }
 
-function rendrePremiere(t, now) {
-  const voir = t.etat === 'salle';
-  montrer($('premiere'), voir);
-  if (!voir) return;
-  const h = Date.parse(t.heure_prevue);
-  const n = etat.courante?.numero ?? 1;
-  texte($('premiere-titre'), L.remplir(T.premierePhraseTitre, { hms: L.horloge(h) }));
-  texte($('premiere-phrase'), L.remplir(T.premierePhrase, { n: L.ordinal(n) }));
-  texte($('premiere-aide'), L.remplir(T.commenceAParler, { hms: L.horloge(h) }));
-  const cle = L.etatCle(t, now);
-  texte($('premiere-cle'), cle.deposee ? L.remplir(P.cleDeposee, { heure: L.heureCourte(cle.expire) }) : P.cleAucune);
+// ---------------------------------------------------------------------------------------------------------------
+// 6c : l'écran du direct (voir L.scene) : ce que Fred dit en haut, la consigne et le gros bouton en bas
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Ce que la page retient de la soirée pour les textes de Fred ; recommencé à chaque soirée */
+function suivre(t, now) {
+  if (etat.suivi?.id !== etat.courante.id) {
+    etat.suivi = { id: etat.courante.id, debut: null, rang: 0, avant: null, etapeFin: 0, etapeDepuis: null };
+  }
+  const s = etat.suivi;
+  const q = t.question;
+  if (q && ['compte_a_rebours', 'ouverte'].includes(L.momentQuestion(q, now).moment)) {
+    if (s.rang !== q.rang) { s.rang = q.rang; s.avant = t.salle.en_jeu; }
+    if (q.rang === 1) s.debut = t.salle.en_jeu;
+  }
+  return { numero: etat.courante.numero, debut: s.debut, avant: s.rang === q?.rang ? s.avant : null,
+           etapeFin: s.etapeFin, etapeDepuis: s.etapeDepuis };
+}
+
+/** Un guillemet ou un « ! » ne se retrouve jamais seul au bout d'une ligne */
+const insecable = (s) => s.replace(/« /g, '«\u00a0').replace(/ (?=[»!?:;])/g, '\u00a0');
+
+/** « **mot** » en or, « *indication* » en gris */
+function paragraphe(s, classe = '') {
+  const p = el('p', classe ? { class: classe } : {});
+  for (const bout of insecable(s).split(/(\*\*[^*]+\*\*|\*[^*]+\*)/)) {
+    if (bout.startsWith('**')) p.append(el('strong', { texte: bout.slice(2, -2) }));
+    else if (bout.startsWith('*')) p.append(el('em', { texte: bout.slice(1, -1) }));
+    else p.append(bout);
+  }
+  return p;
+}
+
+/** Écrit les paragraphes, le plus gros possible sans dépasser leur place (max en « u ») */
+function ecrire(zone, boite, paragraphes, max) {
+  const cle = JSON.stringify([paragraphes.map((p) => [p.textContent, p.className]), innerWidth, innerHeight, boite.clientHeight]);
+  if (zone.dataset.s === cle) return;
+  zone.dataset.s = cle;
+  zone.replaceChildren(...paragraphes);
+  for (let u = max; u >= 1.2; u -= 0.1) {
+    zone.style.fontSize = `calc(${u.toFixed(1)} * var(--u))`;
+    if (zone.scrollHeight <= boite.clientHeight && zone.scrollWidth <= boite.clientWidth) break;
+  }
+}
+
+function rendreScene(t, now) {
+  const s = L.scene(t, now, suivre(t, now));
+  const direct = ['salle', 'en_cours', 'pause'].includes(t.etat);
+  document.body.classList.toggle('direct', direct);
+  if (direct) document.body.style.setProperty('--haut-barre', `${$('regie').getBoundingClientRect().top + scrollY}px`);
+  texte($('consigne'), insecable(s.consigne));
+  $('gros-bouton-zone').classList.toggle('agir', s.agir);
+  montrer($('parole'), Boolean(s.parole));
+  if (s.parole) {
+    montrer($('question'), false);
+    montrer($('parole-minuterie'), Boolean(s.minuterie));
+    texte($('parole-minuterie'), s.minuterie);
+    const boite = $('parole');
+    const zone = $('parole-texte');
+    const marge = parseFloat(getComputedStyle(boite).paddingTop) * 2;
+    ecrire(zone, { clientHeight: boite.clientHeight - marge, clientWidth: zone.clientWidth }, s.parole.map((x) => paragraphe(x)), 4);
+  }
+  const dire = [s.dire && paragraphe(s.dire), s.attente && paragraphe(s.attente, 'attente'), s.annonce && paragraphe(s.annonce)].filter(Boolean);
+  $('q-haut').classList.toggle('apres', dire.length > 0);
+  montrer($('q-dire'), dire.length > 0);
+  if (dire.length && !$('question').hidden) ecrire($('q-dire'), $('q-dire'), dire, 3);
+  // Le gros bouton : celui du serveur, ou un cran de la fin
+  montrer($('gros-bouton-zone'), Boolean(s.consigne));
+  if (s.bouton) {
+    const b = $('gros-bouton');
+    montrer(b, true);
+    texte(b, s.bouton.texte);
+    b.dataset.geste = '';
+    b.dataset.etape = s.bouton.terminer ? 'terminer' : String(s.bouton.etape);
+    b.disabled = !s.bouton.actif || etat.enVol;
+  } else {
+    $('gros-bouton').dataset.etape = '';
+  }
+}
+
+function toucherGrosBouton() {
+  const { geste, etape } = $('gros-bouton').dataset;
+  if (etape === 'terminer') return demanderTerminer();
+  if (etape) {
+    // Un double clic n'avance jamais de deux crans
+    if (etat.suivi.etapeDepuis && maintenant() - etat.suivi.etapeDepuis < 1500) return;
+    etat.suivi.etapeFin = Number(etape);
+    etat.suivi.etapeDepuis = maintenant();
+    return rendre();
+  }
+  if (geste) faireGeste(geste);
 }
 
 function choixQuestion(q, avecResultats) {
@@ -572,7 +659,8 @@ function choixQuestion(q, avecResultats) {
     if (bonne) nomEl.append(el('span', { class: 'etiquette-bonne', texte: T.bonneReponse }));
     const droite = el('div', { class: 'pourcent chiffres' });
     if (avecResultats && q.pourcentages) {
-      droite.append(`${q.pourcentages[i]} %`, el('small', { texte: String(q.totaux[i]) }));
+      // Le nombre de personnes d'abord, en gros (Frédérick, 28 décembre 2026)
+      droite.append(el('span', { class: 'n', texte: String(q.totaux[i]) }), ' ', el('small', { texte: `${q.pourcentages[i]}\u00a0%` }));
     }
     return el('li', { class: bonne ? 'bonne' : '' }, [el('span', { class: 'lettre', texte: lettres[i] }), nomEl, droite]);
   }));
@@ -653,10 +741,9 @@ function rendreFin(t, now) {
 
 function rendreBouton(t, now) {
   const b = L.boutonPrincipal(t, now);
-  const zone = $('gros-bouton-zone');
-  montrer(zone, Boolean(b.texte));
-  if (!b.texte) return;
   const bouton = $('gros-bouton');
+  montrer(bouton, Boolean(b.texte));
+  if (!b.texte) return texte($('aide-bouton'), '');
   texte(bouton, b.texte);
   bouton.dataset.geste = b.geste ?? '';
   bouton.disabled = !b.geste || !b.actif || etat.enVol;
@@ -717,7 +804,7 @@ function rendre() {
   if (aucune) {
     texte($('aucune-texte'), P.aucuneSoiree);
     texte($('sous-horloge'), T.heureServeur);
-    for (const id of ['prep', 'premiere', 'question', 'fin', 'gros-bouton-zone', 'voir-rapport', 'terminer-zone']) montrer($(id), false);
+    for (const id of ['prep', 'parole', 'question', 'fin', 'gros-bouton-zone', 'voir-rapport', 'terminer-zone']) montrer($(id), false);
     return;
   }
   if (!t) {
@@ -728,12 +815,12 @@ function rendre() {
   texte($('sous-horloge'), L.ligneSousHorloge(t, now));
   rendreSalle(t);
   rendrePrep(t, now);
-  rendrePremiere(t, now);
   rendreQuestion(t, now);
   rendreFin(t, now);
   rendreBouton(t, now);
   rendreDroite(t);
-  montrer($('voir-rapport'), t.etat !== 'prevue');
+  rendreScene(t, now);
+  montrer($('voir-rapport'), t.etat === 'terminee');
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -769,10 +856,8 @@ function textesFixes() {
 function demarrer() {
   textesFixes();
   $('form-connexion').addEventListener('submit', ouvrirSession);
-  $('gros-bouton').addEventListener('click', () => {
-    const g = $('gros-bouton').dataset.geste;
-    if (g) faireGeste(g);
-  });
+  $('gros-bouton').addEventListener('click', toucherGrosBouton);
+  $('cle-direct').addEventListener('click', () => { etat.cleOuverte = !etat.cleOuverte; rendre(); });
   $('pause').addEventListener('click', () => faireGeste(etat.tableau?.etat === 'pause' ? 'reprendre' : 'pause'));
   $('decaler').addEventListener('click', () => faireGeste('decaler'));
   $('terminer').addEventListener('click', demanderTerminer);

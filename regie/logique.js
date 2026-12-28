@@ -115,6 +115,7 @@ export const TEXTES_REGIE_PROVISOIRES = {
   cleRefusee: 'La base a refusé la clé.',
   disponibleQuandFinal: 'Disponible quand le nombre est final.',
   enPause: 'En pause',
+  cleDirect: 'Clé de la vidéo',
   pauseActive: 'La soirée est en pause : « Reprendre » à droite.',
   attenteDerniers: 'On attend encore les derniers chauffeurs (les réseaux lents).',
   terminerTexte: 'Les chauffeurs voient leur résultat, puis les cinq lanternes s’allument : c’est le moment des lanternes, la vidéo continue. On ne peut pas revenir en arrière.',
@@ -487,7 +488,7 @@ export function boutonPrincipal(tableau, maintenant) {
       return { geste: 'commencer', texte: P.commencer, actif: maintenant >= h,
                aide: remplir(T.disponibleA, { hms: horloge(h) }) };
     case 'pause':
-      return { geste: null, texte: P.enPause, actif: false, aide: P.pauseActive };
+      return { geste: 'reprendre', texte: T.reprendre, actif: true, aide: null }; // 6c : le même bouton, jamais un autre à chercher
     case 'en_cours': {
       if (estDerniere(tableau)) {
         const m = momentQuestion(tableau.question, maintenant);
@@ -737,4 +738,199 @@ export function barresPresence(parMinute, largeur, hauteur) {
       return { x: i * pas + ecart / 2, y: hauteur - h, l: Math.max(1, pas - ecart), h, heure: m.heure, presents: m.presents };
     }),
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// 6c (Frédérick, 28 décembre 2026) : la régie est recopiée sur le grand écran devant Fred, c'est aussi son prompteur.
+//   - pour Fred : ce qu'il dit en ce moment (T1 à T9 du conducteur, claude/soiree-conducteur.md, « ok pour l'instant ») ;
+//   - pour la personne en régie : UNE consigne et UN gros bouton à la fois, rien d'autre à chercher.
+// Pur : tout vient du tableau, de l'heure du serveur et d'un petit contexte de la page. Essayé dans essais/scene.test.mjs.
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Les scènes d'OBS, avec les noms du studio (claude/studio-soiree.md) */
+export const SCENES_OBS = { salle: 'Salle d’attente', minute: 'Dernière minute', direct: 'Moi en direct', gagnants: 'Gagnants', fermeture: 'Fermeture' };
+/** La diffusion part 12 min avant ; « Dernière minute » 48,5 s avant l'heure ; Gagnants dure 24 s ; « Terminer » 25 s après Fermeture */
+export const TEMPS_SCENE = { diffusionAvantMs: 12 * 60000, minuteAvantMs: 48500, gagnantsMs: 24000, terminerApresMs: 25000 };
+
+const EN_LETTRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
+export const enLettres = (n) => EN_LETTRES[n] ?? String(n);
+
+/** T3 : les phrases qui remplissent l'attente, jamais la même deux fois de suite */
+export const PHRASES_ATTENTE = [
+  'J’entends déjà des « je le savais ! »',
+  'Ceux qui ont changé d’idée à la dernière seconde… mes sympathies.',
+  'Les derniers téléphones nous répondent.',
+  'Y en a qui viennent de perdre un pari dans leur salon.',
+  'Celle-là, elle a fait mal, je pense.',
+  'Si tu l’avais, savoure. La prochaine est plus dure.',
+];
+const T5 = 'Si t’es éliminé, t’es encore là. Pis ta lumière compte : c’est vous tous qui allumez les lanternes à la fin.';
+
+/** Quatre soirs de suite (DT-d, 22 au 25 février 2027) : le dernier a ses propres mots */
+export const NOMBRE_SOIREES = 4;
+const dernierSoir = (c) => c.numero === NOMBRE_SOIREES;
+
+/** T1 : l'ouverture. **…** : le signal pour la régie. */
+export function texteOuverture(c) {
+  const qui = dernierSoir(c) ? 'C’est la dernière. Après ce soir, c’est fini. Donc on se retient pas.'
+    : c.numero > 1 ? 'Re-bonsoir ! Ceux qui étaient là hier, vous savez ce qui s’en vient.' : 'Moi, c’est Fred.';
+  return [
+    'Bonsoir tout le monde ! Bienvenue à la Soirée des lanternes !',
+    `${qui} Et ce soir, on est ${c.presents} dans la salle.`,
+    'Avant de commencer, une chose. Si t’es au volant, tu fermes Relève. Maintenant. Une question, ça se manque. Un arrêt, non.',
+    'Bon. C’est simple : douze questions, trois choix, dix secondes. Tu te trompes, t’es éliminé. Mais va-t’en pas : tu restes avec nous, tu joues dans ta tête, pis tu cries la réponse à ton chum ou à ta blonde.',
+    'Au début, c’est facile. À la fin… on verra.',
+    'Vous êtes prêts ? **Question numéro un !**',
+  ];
+}
+
+/** T2 : l'annonce de la question ; la régie touche le bouton sur ces mots */
+export function annonceQuestion(rang) {
+  const q = `**Question numéro ${enLettres(rang)}.**`;
+  if (rang === 6) return `On est rendus à la moitié. ${q}`;
+  if (rang === 10) return `À partir d’ici, ça rit plus. ${q}`;
+  return q;
+}
+
+/** T4 : le nombre qui passent. `avant` : combien étaient en jeu à cette question (null si la page ne l'a pas vu). */
+export function phraseNombre(passent, avant, rang) {
+  if (passent === 0) return avant === 0 ? '' : 'Zéro. Les questions viennent de gagner. Mais on continue : on les fait toutes, ensemble, jusqu’à la douzième.';
+  if (passent === 1) return 'Il en reste une. Une seule. Toi, là : respire.';
+  if (passent < 10) {
+    const mot = enLettres(passent);
+    return `Il en reste ${mot}. ${mot[0].toUpperCase()}${mot.slice(1)} personnes, dans toute la salle.`;
+  }
+  if (avant && passent <= avant / 2) return `Ouch. On était ${avant}. On est ${passent}.`;
+  if (avant && rang <= 3 && passent >= avant * 0.9) return `Vous êtes ${passent}. Vous êtes en forme ! Ça durera pas.`;
+  return `Vous êtes ${passent} à passer à la question ${enLettres(rang + 1)} !`;
+}
+
+/** T6 : avant la question 12 */
+export function texteDerniere(rang, passent, debut) {
+  const q = `**Question numéro ${enLettres(rang)}.**`;
+  if (passent === 0) return ['On y est. La dernière.', q];
+  return [
+    `On y est. La dernière. Vous étiez ${debut} au début. ${passent === 1 ? 'Il en reste une. Une seule.' : `Vous êtes ${passent}.`}`,
+    'Tu l’as, tu fais un sans-faute. Tu l’as pas… t’étais à une question.',
+    q,
+  ];
+}
+
+/** T7 : le dévoilement. *…* : une indication, pas un mot à dire. */
+export function texteDevoilement(sansFaute, c) {
+  const debut = `Ce soir, on était ${c.debut}. On a posé douze questions. Pis à la fin, il en reste…`;
+  if (sansFaute === 0) {
+    return [debut, '*deux secondes*', dernierSoir(c)
+      ? '**Zéro.** Personne. Les questions ont gagné. Elles partent avec le trophée.'
+      : '**Zéro.** Personne. Les questions ont gagné ce soir. Je suis même pas fâché : ça veut dire qu’on a une revanche.'];
+  }
+  return [debut, '*deux secondes*',
+    sansFaute === 1 ? '**Un !** Une seule personne, douze sur douze !' : `**${sansFaute} !** ${sansFaute} sans-faute !`,
+    'Je sais pas c’est qui. Relève le sait pas non plus. Mais toi, tu le sais. Celle-là est pour toi.'];
+}
+
+const formatJourSemaine = new Intl.DateTimeFormat('fr-CA', { timeZone: FUSEAU, weekday: 'long' });
+
+/** T8 : le mot de la fin */
+export function texteFin(c) {
+  return [
+    `Merci. Pour vrai. ${c.debut} personnes, un ${formatJourSemaine.format(new Date(c.heure))} soir, à répondre à des questions sur leur téléphone… j’en reviens pas.`,
+    dernierSoir(c)
+      ? `C’était la dernière des ${enLettres(NOMBRE_SOIREES)}. Je sais pas encore quand on se revoit. Mais on se revoit.`
+      : `Demain, ${heureCourte(c.heure)}, on recommence : douze nouvelles questions, tout le monde repart à zéro. Si tu connais un collègue qui aurait aimé ça, invite-le.`,
+    'Là, pars pas tout de suite. On va allumer les lanternes. Ensemble.',
+    'Moi, c’était Fred. Prenez soin de vous autres. **Bonne nuit !**',
+  ];
+}
+
+const obs = (scene) => `Dans OBS : « ${SCENES_OBS[scene]} ».`;
+const enSecondes = (ms) => Math.max(0, Math.ceil(ms / 1000));
+
+/**
+ * Ce que montre la régie en ce moment.
+ * contexte : { numero, debut (présents à la question 1, ou null), avant (en jeu à la question courante, ou null),
+ *              etapeFin (0 à 3), etapeDepuis (heure du serveur) }
+ * Rend { parole: [paragraphes] | null, minuterie: '18 s' | null, dire, attente, consigne, agir, bouton | null }
+ *   - parole : le texte de Fred prend la place de la question ;
+ *   - dire, attente, puis annonce (le signal du bouton, toujours en dernier) : ce qu'il dit pendant que la question est là ;
+ *   - agir : la personne en régie a quelque chose à faire maintenant (sinon, elle attend) ;
+ *   - bouton : remplace le gros bouton ({ etape } : la page avance d'un cran ; { terminer } : la confirmation).
+ */
+export function scene(t, maintenant, contexte) {
+  const h = Date.parse(t.heure_prevue);
+  const presents = t.salle?.presents ?? 0;
+  const c = { ...contexte, presents, heure: h, debut: contexte.debut ?? presents };
+  const rien = { parole: null, minuterie: null, dire: '', attente: '', annonce: '', consigne: '', agir: false, bouton: null };
+  const quand = (rang) => `Touche le bouton quand Fred dit « Question numéro ${enLettres(rang)} ».`;
+
+  if (t.etat === 'prevue') {
+    if (partiesQuebec(h).cleJour !== partiesQuebec(maintenant).cleJour) return { ...rien, consigne: 'Rien à faire aujourd’hui.' };
+    const ouverture = h - salleAvantMs(t);
+    const diffusion = Math.min(h - TEMPS_SCENE.diffusionAvantMs, ouverture - 2 * 60000);
+    if (maintenant >= ouverture) return { ...rien, consigne: 'Touche « Ouvrir la salle ».', agir: true };
+    if (t.nb_questions < 12) return { ...rien, consigne: 'Il manque des questions : dis-le à Fred.', agir: true };
+    if (maintenant >= diffusion) return { ...rien, consigne: `${obs('salle')} Puis commence la diffusion.`, agir: true };
+    return etatCle(t, maintenant).deposee ? { ...rien, consigne: `Rien à faire avant ${heureCourte(diffusion)}.` }
+      : { ...rien, consigne: `Fais l’étape 3. Ensuite, rien avant ${heureCourte(diffusion)}.`, agir: true };
+  }
+  if (t.etat === 'salle') {
+    const film = h - TEMPS_SCENE.minuteAvantMs;
+    const s = { ...rien, parole: texteOuverture(c), minuterie: maintenant < h ? duree(enSecondes(h - maintenant) * 1000) : null };
+    if (maintenant < film - 60000) return { ...s, consigne: `Rien à faire avant ${horloge(film)}.` };
+    if (maintenant < film) return { ...s, consigne: `Dans ${enSecondes(film - maintenant)} s, dans OBS : « ${SCENES_OBS.minute} ».`, agir: true };
+    if (maintenant < film + 8000) return { ...s, consigne: `MAINTENANT, dans OBS : « ${SCENES_OBS.minute} ».`, agir: true };
+    if (maintenant < h) return { ...s, consigne: `Le film joue. Dans ${enSecondes(h - maintenant)} s : « ${SCENES_OBS.direct} » dans OBS, puis « Commencer ».` };
+    return { ...s, consigne: `${obs('direct')} Puis touche « Commencer ».`, agir: true };
+  }
+  if (t.etat === 'terminee') {
+    if (t.devoilement_jusqu_au) return { ...rien, consigne: 'Laisse OBS en ondes : les lanternes s’allument.' };
+    return { ...rien, consigne: 'Dans OBS : arrête la diffusion.', agir: true };
+  }
+
+  // En cours ou en pause
+  const q = t.question;
+  const m = q ? momentQuestion(q, maintenant).moment : null;
+  if (t.etat === 'pause') {
+    // Une question déjà lancée se finit : elle reste à l'écran jusqu'à son nombre.
+    const s = { ...rien, consigne: 'Touche « Reprendre » quand c’est réglé.', agir: true };
+    return !q || m === 'finale' ? { ...s, parole: ['Petite pause technique. C’est ça, du direct. Bougez pas.'] } : s;
+  }
+  if (!q) return { ...rien, parole: texteOuverture(c), consigne: quand(1), agir: true };
+  if (m === 'compte_a_rebours') return { ...rien, consigne: 'Rien à faire. Fred se prépare à lire.' };
+  if (m === 'ouverte') return { ...rien, consigne: 'Rien à faire. Fred lit la question.' };
+  if (m === 'fermee') {
+    return { ...rien, dire: `C’est terminé ! La bonne réponse… c’est la ${['A', 'B', 'C'][q.bonne - 1]} : ${q.choix[q.bonne - 1]} !`,
+             attente: PHRASES_ATTENTE[(q.rang - 1) % PHRASES_ATTENTE.length], consigne: 'Rien à faire. On attend les derniers téléphones.' };
+  }
+  if (!estDerniere(t)) {
+    const suivante = q.rang + 1;
+    if (suivante === t.nb_questions) return { ...rien, parole: texteDerniere(suivante, q.passent, c.debut), consigne: quand(suivante), agir: true };
+    return { ...rien, dire: phraseNombre(q.passent, contexte.avant, q.rang), annonce: annonceQuestion(suivante),
+             attente: q.rang === 3 || q.rang === 8 ? T5 : '', consigne: quand(suivante), agir: true };
+  }
+
+  // La fin : quatre crans, le même bouton
+  const sansFaute = typeof t.sans_faute === 'number' ? t.sans_faute : q.passent;
+  const depuis = maintenant - (contexte.etapeDepuis ?? maintenant);
+  switch (contexte.etapeFin ?? 0) {
+    case 0:
+      return sansFaute > 0
+        ? { ...rien, parole: texteDevoilement(sansFaute, c), consigne: `Après « Celle-là est pour toi » : « ${SCENES_OBS.gagnants} » dans OBS, puis touche le bouton.`, agir: true, bouton: { texte: 'Le film est parti', etape: 1, actif: true } }
+        : { ...rien, parole: texteDevoilement(0, c), consigne: 'Pas de film ce soir. Touche le bouton quand Fred a fini ce texte.', agir: true, bouton: { texte: 'La suite', etape: 2, actif: true } };
+    case 1: {
+      const reste = TEMPS_SCENE.gagnantsMs - depuis;
+      return { ...rien, parole: texteFin(c), minuterie: reste > 0 ? `${enSecondes(reste)} s` : null,
+               consigne: reste > 0 ? `Le film joue. Dans ${enSecondes(reste)} s : « ${SCENES_OBS.direct} » dans OBS.` : `${obs('direct')} Puis touche le bouton.`,
+               agir: reste <= 0, bouton: { texte: 'Fred est à l’écran', etape: 2, actif: reste <= 0 } };
+    }
+    case 2:
+      return { ...rien, parole: texteFin(c), consigne: `Après « Bonne nuit ! » : « ${SCENES_OBS.fermeture} » dans OBS, puis touche le bouton.`, agir: true,
+               bouton: { texte: 'Le film est parti', etape: 3, actif: true } };
+    default: {
+      const reste = TEMPS_SCENE.terminerApresMs - depuis;
+      return { ...rien, parole: ['Reste en place cinq secondes.'],
+               consigne: reste > 0 ? `Le film joue. Attends ${enSecondes(reste)} s.` : 'Touche « Terminer la soirée… », puis confirme.',
+               agir: reste <= 0, bouton: { texte: TEXTES_REGIE.terminerBouton, terminer: true, actif: reste <= 0 } };
+    }
+  }
 }
