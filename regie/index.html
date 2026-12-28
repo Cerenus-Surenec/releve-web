@@ -133,22 +133,29 @@
   .choix { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
   .choix li {
     display: grid; grid-template-columns: 36px 1fr auto; align-items: center; gap: 10px; padding: 10px 12px;
+    min-height: 74px; /* les pourcentages arrivent au « Lis ! » : la rangée a déjà leur place */
     border-radius: 12px; background: var(--carte-2); border: 2px solid transparent;
   }
   .choix li.bonne { border-color: var(--vert); }
   .lettre { font-weight: 800; color: var(--doux); }
   .nom-choix { font-size: 19px; font-weight: 600; }
   .etiquette-bonne { display: block; font-size: 13px; font-weight: 700; color: var(--vert); }
-  .pourcent { font-size: 22px; font-weight: 800; text-align: right; }
+  .pourcent { min-width: 74px; font-size: 22px; font-weight: 800; text-align: right; }
   .pourcent small { display: block; font-size: 13px; font-weight: 500; color: var(--doux); }
-  .grand-chiffre { font-size: 120px; font-weight: 800; line-height: 1; text-align: center; color: var(--or); margin: 6px 0; }
-  .grand-chiffre.lis { font-size: 88px; }
+  /* La question ne bouge JAMAIS pendant qu'on la lit (essai réel, 28 décembre 2026) : le compte à rebours, le « Lis ! », les
+     10 secondes et le nombre qui passent partagent une seule place, au-dessus d'elle. Les trois y sont superposés, cachés
+     sans perdre leur hauteur : la place garde toujours celle du plus grand. */
+  .zone-temps { display: grid; margin: 6px 0; }
+  .zone-temps > * { grid-area: 1 / 1; align-self: center; margin: 0; }
+  .zone-temps > [hidden] { display: block !important; visibility: hidden; }
+  .grand-chiffre { font-size: 100px; font-weight: 800; line-height: 1; text-align: center; color: var(--or); margin: 6px 0; }
+  .grand-chiffre.lis { font-size: 88px; line-height: 100px; }
   .decompte { display: flex; align-items: baseline; gap: 12px; margin: 10px 0; }
   .decompte strong { font-size: 72px; line-height: 1; }
   .decompte strong.fin { color: var(--rouge-doux); }
-  .nombre-passent { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--carte-2); }
+  .nombre-passent { padding: 14px 16px; border: 2px solid transparent; border-radius: 14px; background: var(--carte-2); }
   .nombre-passent .n { font-size: 54px; font-weight: 800; line-height: 1; }
-  .nombre-passent.final { border: 2px solid var(--vert); }
+  .nombre-passent.final { border-color: var(--vert); }
   .nombre-passent .etiquette { font-weight: 800; letter-spacing: .08em; }
   .nombre-passent.final .etiquette { color: var(--vert); }
   .nombre-passent.provisoire .etiquette { color: var(--or); }
@@ -284,18 +291,20 @@
       <!-- La question (33e-1 à 33e-5) -->
       <div id="question" class="carte" hidden>
         <div class="tete-question"><h2 id="q-titre"></h2><span class="statut-question" id="q-statut"></span></div>
-        <div id="q-rebours" hidden><div class="grand-chiffre chiffres" id="q-rebours-chiffre"></div><p class="petit" id="q-rebours-aide"></p></div>
+        <div class="zone-temps" id="q-temps">
+          <div id="q-rebours" hidden><div class="grand-chiffre chiffres" id="q-rebours-chiffre"></div><p class="petit" id="q-rebours-aide"></p></div>
+          <div id="q-decompte" hidden>
+            <div class="decompte"><strong class="chiffres" id="q-decompte-chiffre"></strong><span id="q-decompte-mots"></span></div>
+            <p class="petit" id="q-decompte-aide"></p>
+          </div>
+          <div id="q-nombre" class="nombre-passent" hidden>
+            <div><span class="n chiffres" id="q-nombre-n"></span> <span id="q-nombre-mots"></span> <span class="etiquette" id="q-nombre-etiquette"></span></div>
+            <p class="petit" id="q-nombre-aide"></p>
+          </div>
+        </div>
         <p class="texte-question" id="q-texte"></p>
         <ul class="choix" id="q-choix"></ul>
-        <div id="q-decompte" hidden>
-          <div class="decompte"><strong class="chiffres" id="q-decompte-chiffre"></strong><span id="q-decompte-mots"></span></div>
-          <p class="petit" id="q-decompte-aide"></p>
-        </div>
         <p id="q-reponses" class="petit chiffres"></p>
-        <div id="q-nombre" class="nombre-passent" hidden>
-          <div><span class="n chiffres" id="q-nombre-n"></span> <span id="q-nombre-mots"></span> <span class="etiquette" id="q-nombre-etiquette"></span></div>
-          <p class="petit" id="q-nombre-aide"></p>
-        </div>
       </div>
 
       <!-- Le moment des lanternes, puis la fin -->

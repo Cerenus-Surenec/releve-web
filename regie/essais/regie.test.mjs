@@ -564,16 +564,27 @@ const bonnes = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3];
 // À chaque question, combien d'éliminés parmi ceux encore en jeu (les autres ont la bonne réponse).
 const elimines = [3, 2, 0, 4, 1, 2, 0, 3, 1, 0, 1, 1];
 
+// Essai réel du 28 décembre 2026 : la question remontait pendant qu'on la lisait. Sa place et celle de tout ce qui la suit.
+const places = () => page.evaluate(() => ['#q-texte', '#q-choix li:nth-child(1)', '#q-choix li:nth-child(2)', '#q-choix li:nth-child(3)', '#gros-bouton']
+  .map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [Math.round(r.top + scrollY), Math.round(r.height)]; }));
+let placesALire;
+
 test('page : double clic sur « Question suivante » → une seule question ; 3… 2… 1… Lis ! ; le décompte de 10 s', async () => {
+  placesALire = await places();
   await page.dblclick('#gros-bouton');
+  await attendre(() => visible('#q-rebours'), 'compte à rebours visible');
+  assert.deepEqual(await places(), placesALire, 'rien ne bouge au compte à rebours');
   await attendre(async () => (await txt('#q-rebours-chiffre').catch(() => '')).match(/^[123]$/), 'compte à rebours');
   await capture('06-compte-a-rebours');
   assert.equal(await srv.val('select count(*)::int from prive.soiree_questions where soiree = $1 and ouverte_le is not null', [s1]), 1,
     'une seule question posée malgré le double clic');
   assert.equal(await srv.val('select version from prive.soirees where id = $1', [s1]) > 0, true);
   await attendreTexte('#q-rebours-chiffre', T.lis, 6000);
+  assert.deepEqual(await places(), placesALire, 'rien ne bouge au « Lis ! »');
   await capture('07-lis');
   await attendre(() => visible('#q-decompte'), 'décompte de 10 s', 4000);
+  assert.equal(await visible('#q-rebours'), false);
+  assert.deepEqual(await places(), placesALire, 'la question ne bouge jamais pendant la lecture');
   assert.match(await txt('#q-statut'), /^LUE À \d\d:\d\d:\d\d$/);
   assert.match(await txt('#q-decompte-mots'), /secondes, depuis ton « Lis ! »/);
   // Les téléphones répondent.
@@ -585,6 +596,7 @@ test('page : double clic sur « Question suivante » → une seule question ; 3�
   }
   await attendreTexte('#q-reponses', 'Réponses : 20 sur 20');
   assert.equal(await page.isDisabled('#gros-bouton'), true, 'éteint pendant les 10 s');
+  assert.deepEqual(await places(), placesALire, 'ni quand les réponses arrivent');
   await capture('08-decompte-10-s');
 });
 
@@ -603,6 +615,7 @@ test('page : le nombre qui passent, provisoire puis final ; un geste refusé se 
   assert.equal(await txt('#q-nombre-aide'), T.tuPeuxLAnnoncer);
   assert.equal(await page.isDisabled('#gros-bouton'), false, '« Question suivante » allumé quand le nombre est final');
   assert.match(await txt('#salle'), /en jeu : 17$/);
+  assert.deepEqual(await places(), placesALire, 'ni quand le nombre est final');
   await capture('10-nombre-final');
   // Le bas de la fourchette visée (fenêtre de 700 à 900 px à côté d'OBS) : tout tient, rien ne déborde.
   await page.setViewportSize({ width: 720, height: 1000 });
@@ -708,6 +721,15 @@ test('page : le rapport, à la demande, lisible, et copié en texte', async () =
   assert.ok(copie.includes('Sans-faute : 2'));
   await page.evaluate(() => document.querySelector('#rapport').scrollIntoView());
   await capture('16-rapport', true);
+  // Le même bouton le réduit, sans appel de plus ; il le rouvre à jour.
+  assert.equal(await txt('#voir-rapport'), P.reduireRapport);
+  await page.click('#voir-rapport');
+  assert.equal(await visible('#rapport'), false);
+  assert.equal(await txt('#voir-rapport'), P.voirRapport);
+  assert.equal(rapports(), avant + 1);
+  await page.click('#voir-rapport');
+  await attendre(() => visible('#rapport'), 'le rapport rouvert');
+  assert.equal(rapports(), avant + 2);
 });
 
 test('page : SL-R3 avant la fin des résultats, rien gardé après la fermeture, la 2e soirée à préparer', async () => {

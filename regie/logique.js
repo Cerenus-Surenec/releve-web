@@ -123,6 +123,7 @@ export const TEXTES_REGIE_PROVISOIRES = {
   encore: 'Encore {duree}.',
   soireeTerminee: 'La soirée est terminée.',
   voirRapport: 'Voir le rapport',
+  reduireRapport: 'Réduire le rapport',
   copierRapport: 'Copier le rapport',
   rapportCopie: 'Rapport copié.',
   rapportTitre: 'Le rapport de la {n} soirée',

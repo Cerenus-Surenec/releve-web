@@ -158,7 +158,7 @@ async function decouvrirSoirees() {
   if (!choisie || choisie.id !== etat.courante?.id) {
     etat.tableau = null;
     etat.rapport = null;
-    montrer($('rapport'), false);
+    montrerRapport(false);
   }
   etat.courante = choisie;
   rendre();
@@ -327,8 +327,16 @@ async function signerEtDeposer() {
 // Le rapport (à la demande seulement : environ 60 ms au serveur)
 // ---------------------------------------------------------------------------------------------------------------
 
+/** Le rapport ouvert ou réduit ; le bouton, qui reste à sa place, dit ce qu'il fera */
+function montrerRapport(ouvert) {
+  montrer($('rapport'), ouvert);
+  $('voir-rapport').setAttribute('aria-expanded', String(ouvert));
+  texte($('voir-rapport'), ouvert ? P.reduireRapport : P.voirRapport);
+}
+
 async function voirRapport() {
   if (!etat.session || !etat.courante) return;
+  if (!$('rapport').hidden) return montrerRapport(false);
   const bouton = $('voir-rapport');
   bouton.disabled = true;
   try {
@@ -415,7 +423,7 @@ function dessinerRapport() {
     }
   }
   texte($('message-rapport'), '');
-  montrer($('rapport'), true);
+  montrerRapport(true);
 }
 
 async function copierRapport() {
@@ -596,7 +604,6 @@ function rendreQuestion(t, now) {
     const chiffre = $('q-rebours-chiffre');
     texte(chiffre, c > 0 ? String(c) : T.lis);
     chiffre.classList.toggle('lis', c === 0);
-    texte($('q-rebours-aide'), T.lisExplication);
   }
 
   choixQuestion(q, Boolean(posee) && moment !== 'compte_a_rebours');
@@ -608,11 +615,9 @@ function rendreQuestion(t, now) {
     const s = L.secondesRestantes(m.reste);
     texte($('q-decompte-chiffre'), String(s));
     $('q-decompte-chiffre').classList.toggle('fin', s <= 3);
-    texte($('q-decompte-mots'), T.secondesDepuis);
-    texte($('q-decompte-aide'), T.aZero);
   }
   texte($('q-reponses'), moment === 'ouverte'
-    ? L.remplir(T.reponsesSur, { r: posee.repondu, n: t.salle.en_jeu }) : '');
+    ? L.remplir(T.reponsesSur, { r: posee.repondu, n: t.salle.en_jeu }) : '\u00a0');
 
   // Le nombre qui passent (ou les sans-faute, après la dernière question) : provisoire, puis final.
   const voirNombre = moment === 'fermee' || moment === 'finale';
@@ -746,6 +751,12 @@ function textesFixes() {
   texte($('label-fichier'), T.choisirFichier);
   texte($('signer-cle'), P.cleSigner);
   texte($('voir-rapport'), P.voirRapport);
+  // La place du temps garde sa hauteur dès le début : ses textes y sont avant de servir (cachés)
+  texte($('q-rebours-chiffre'), '3');
+  texte($('q-rebours-aide'), T.lisExplication);
+  texte($('q-decompte-chiffre'), '10');
+  texte($('q-decompte-mots'), T.secondesDepuis);
+  texte($('q-decompte-aide'), T.aZero);
   texte($('copier-rapport'), P.copierRapport);
   texte($('dlg-titre'), T.terminerTitre);
   texte($('dlg-texte'), P.terminerTexte);
