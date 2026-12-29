@@ -608,12 +608,13 @@ test('page : le nombre qui passent, provisoire puis final ; un geste refusé se 
   await srv.passer(s1, 11);
   await signesDeVie();
   await attendreNombre('~17', T.provisoire, 'question 2');
-  assert.match(await txt('#q-dire'), /^C’est terminé !.*Petit mot \*1\* <b>\.$/, 'le petit mot de la question 1, tel quel');
+  await attendre(async () => /^C’est terminé !/.test(await txt('#q-dire')), 'la réponse à dire', 6000);
   assert.equal(await txt('#q-nombre-mots'), 'passent à la question 2 ·');
   assert.equal(await txt('#q-nombre-aide'), P.attenteDerniers);
   assert.equal(await txt('#q-statut'), T.terminee);
   assert.ok((await txt('#q-choix')).includes('✓ Bonne réponse'));
   await capture('09-nombre-provisoire');
+  await attendre(async () => (await txt('#q-dire')) === 'Petit mot *1* <b>.', 'le petit mot de la question 1, tel quel', 15000);
   await srv.passer(s1, 10);
   await signesDeVie();
   await attendreNombre('17', T.final, 'question 2');
@@ -624,8 +625,10 @@ test('page : le nombre qui passent, provisoire puis final ; un geste refusé se 
   // Le nombre de personnes d'abord et en gros, le pourcentage en petit (Frédérick, 28 décembre 2026)
   assert.deepEqual(await page.$$eval('#q-choix .pourcent', (l) => l.map((x) => [x.querySelector('.n').textContent, x.querySelector('small').textContent.replace(/\s/g, ' ')])),
     [['17', '85 %'], ['3', '15 %'], ['0', '0 %']]);
+  // 8a : la suite des phrases de Fred, à son rythme, jusqu'au signal
+  await attendre(async () => /^Vous êtes 17/.test(await txt('#q-dire')), 'le nombre', 15000);
+  await attendre(async () => (await txt('#q-dire')) === 'Question numéro deux.', 'le signal', 15000);
   assert.equal(await txt('#consigne'), 'Touche le bouton quand Fred dit « Question numéro deux ».');
-  assert.match(await txt('#q-dire'), /Question numéro deux\.$/);
   await capture('10-nombre-final');
   // Le bas de la fourchette visée (fenêtre de 700 à 900 px à côté d'OBS) : tout tient, rien ne déborde.
   await page.setViewportSize({ width: 720, height: 1000 });

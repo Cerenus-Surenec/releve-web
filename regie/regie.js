@@ -561,7 +561,7 @@ function rendrePrep(t, now) {
 /** Ce que la page retient de la soirée pour les textes de Fred ; recommencé à chaque soirée */
 function suivre(t, now) {
   if (etat.suivi?.id !== etat.courante.id) {
-    etat.suivi = { id: etat.courante.id, debut: null, rang: 0, avant: null, etapeFin: 0, etapeDepuis: null };
+    etat.suivi = { id: etat.courante.id, debut: null, rang: 0, avant: null, etapeFin: 0, etapeDepuis: null, pasFinal: 0, finalRang: 0, finalDepuis: null, tueuses: new Set() };
   }
   const s = etat.suivi;
   const q = t.question;
@@ -569,8 +569,16 @@ function suivre(t, now) {
     if (s.rang !== q.rang) { s.rang = q.rang; s.avant = t.salle.en_jeu; }
     if (q.rang === 1) s.debut = t.salle.en_jeu;
   }
-  return { numero: etat.courante.numero, debut: s.debut, avant: s.rang === q?.rang ? s.avant : null,
-           etapeFin: s.etapeFin, etapeDepuis: s.etapeDepuis };
+  const avant = s.rang === q?.rang ? s.avant : null;
+  if (q && L.momentQuestion(q, now).moment !== 'finale') s.pasFinal = q.rang;
+  else if (q) {
+    // Page rechargée après le nombre final : l'heure prévue (finalDepuis null), pour ne pas tout redire du début
+    if (s.finalRang !== q.rang) { s.finalRang = q.rang; s.finalDepuis = s.pasFinal === q.rang ? now : null; }
+    if (!L.estDerniere(t) && L.questionQuiTue(avant, q.passent)) s.tueuses.add(q.rang);
+  }
+  return { numero: etat.courante.numero, debut: s.debut, avant,
+           etapeFin: s.etapeFin, etapeDepuis: s.etapeDepuis,
+           finalDepuis: s.finalRang === q?.rang ? s.finalDepuis : null, tueusesAvant: [...s.tueuses].filter((r) => r < (q?.rang ?? 0)).length };
 }
 
 /** Un guillemet ou un « ! » ne se retrouve jamais seul au bout d'une ligne */
@@ -619,14 +627,20 @@ function rendreScene(t, now) {
     const boite = $('parole');
     const zone = $('parole-texte');
     const marge = parseFloat(getComputedStyle(boite).paddingTop) * 2;
-    ecrire(zone, { clientHeight: boite.clientHeight - marge, clientWidth: zone.clientWidth }, [...(s.mot ? [brut(s.mot, 'attente')] : []), ...s.parole.map((x) => paragraphe(x))], 4);
+    ecrire(zone, { clientHeight: boite.clientHeight - marge, clientWidth: zone.clientWidth }, s.parole.map((x) => paragraphe(x)), 4);
   }
-  // Pendant l'attente : la réponse, puis le petit mot, en très gros. Une fois le nombre final : le mot passe au second plan.
-  const fini = Boolean(s.annonce);
-  const dire = [fini && s.mot && brut(s.mot, 'attente'), s.dire && paragraphe(s.dire), !fini && !s.parole && s.mot && brut(s.mot), s.attente && paragraphe(s.attente, 'attente'), s.annonce && paragraphe(s.annonce)].filter(Boolean);
-  $('question').classList.toggle('apres', dire.length > 0);
-  montrer($('q-dire'), dire.length > 0);
-  if (dire.length && !$('question').hidden) ecrire($('q-dire'), $('q-dire'), dire, 4);
+  // 8a : une phrase à la fois, avec son signal et son temps ; 9a : l'écran rouge de la question qui tue
+  const d = s.dit;
+  $('question').classList.toggle('apres', Boolean(d));
+  $('question').classList.toggle('tue', Boolean(d?.tue));
+  montrer($('q-parle'), Boolean(d));
+  if (d && !$('question').hidden) {
+    texte($('q-signal'), insecable(d.duree ? `${d.signal} · ${Math.max(1, Math.ceil(d.reste / 1000))} s` : d.signal));
+    $('q-barre').style.visibility = d.duree ? '' : 'hidden';
+    $('q-barre-pleine').style.width = d.duree ? `${Math.min(100, (1 - d.reste / d.duree) * 100).toFixed(1)}%` : '0';
+    texte($('q-ensuite'), s.ensuite ? insecable(`Ensuite : ${s.ensuite}`) : '\u00a0');
+    ecrire($('q-dire'), $('q-dire'), [d.brut ? brut(d.texte) : paragraphe(d.texte)], d.silence ? 9 : 5);
+  }
   // Le gros bouton : celui du serveur, ou un cran de la fin
   montrer($('gros-bouton-zone'), Boolean(s.consigne));
   if (s.bouton) {

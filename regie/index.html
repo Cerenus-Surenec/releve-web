@@ -254,12 +254,21 @@
   body.direct .apres .choix li { min-height: calc(3.8 * var(--u)); padding-block: 0; }
   body.direct .apres .etiquette-bonne { display: none; }
   body.direct .apres .choix .pourcent { font-size: calc(3 * var(--u)); }
-  /* La réponse sur sa ligne ; le petit mot, en très gros */
-  #q-dire p:has(+ p.mot) { font-size: .72em; }
+  /* 8a : le signal et sa barre, la phrase en très gros, la suivante en petit */
+  #q-parle { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+  #q-signal { flex: none; font-size: calc(2 * var(--u)); font-weight: 800; color: var(--or); line-height: 1.2; }
+  #q-barre { flex: none; height: calc(.8 * var(--u)); border-radius: 99px; overflow: hidden; background: #ffffff29; margin: calc(.5 * var(--u)) 0 calc(.8 * var(--u)); }
+  #q-barre-pleine { display: block; height: 100%; width: 0; background: var(--or); }
+  #q-ensuite { flex: none; margin: calc(.4 * var(--u)) 0 0; font-size: calc(1.7 * var(--u)); line-height: 1.25; height: 2.5em; color: var(--doux);
+    overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+  /* 9a : la question qui tue. L'or reste le signal du bouton : ici, le gras est blanc. */
+  body.direct #question.tue { background: #4A0F12; border-color: #FF5A4F; }
+  .tue #q-signal { color: #FFB4AD; }
+  .tue #q-barre-pleine { background: #FF5A4F; }
+  .tue #q-ensuite { color: #F0C3BF; }
+  #question.tue #q-dire strong { color: #fff; }
   #q-dire { flex: 1; min-height: 0; overflow: hidden; }
-  #q-dire p { margin: 0 0 .35em; line-height: 1.22; font-weight: 700; }
-  #q-dire p.attente, #parole p.attente { color: var(--doux); font-weight: 600; }
-  #parole p.attente { font-size: .75em; }
+  #q-dire p { margin: 0; line-height: 1.22; font-weight: 700; }
   body.direct .choix { flex: none; gap: calc(.6 * var(--u)); }
   body.direct .choix li { grid-template-columns: calc(3 * var(--u)) 1fr auto; min-height: calc(5.4 * var(--u)); padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); }
   body.direct .lettre, body.direct .nom-choix { font-size: calc(2.7 * var(--u)); line-height: 1.12; }
@@ -381,7 +390,7 @@
         </div>
         <div class="a-lire">
           <p class="texte-question" id="q-texte"></p>
-          <div id="q-dire" hidden></div>
+          <div id="q-parle" hidden><div id="q-signal" class="chiffres"></div><div id="q-barre"><i id="q-barre-pleine"></i></div><div id="q-dire"></div><p id="q-ensuite"></p></div>
         </div>
         </div>
         <ul class="choix" id="q-choix"></ul>
