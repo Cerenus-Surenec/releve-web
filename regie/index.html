@@ -247,10 +247,19 @@
   body.direct .nombre-passent .n { display: block; font-size: calc(5 * var(--u)); }
   body.direct .nombre-passent .etiquette { display: block; font-size: calc(1.7 * var(--u)); }
   body.direct .texte-question { flex: none; font-size: calc(3.3 * var(--u)); line-height: 1.2; margin: calc(.6 * var(--u)) 0; }
-  body.direct .apres .texte-question { font-size: calc(1.6 * var(--u)); font-weight: 600; color: var(--doux); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin: calc(.4 * var(--u)) 0; }
+  /* Le temps est fini, plus rien à lire : la question s'efface et les choix se tassent, pour ce que Fred dit. Le gros bouton
+     ne bouge jamais. */
+  body.direct .apres .texte-question, body.direct .apres #q-reponses { display: none; }
+  body.direct .apres .choix { gap: calc(.4 * var(--u)); }
+  body.direct .apres .choix li { min-height: calc(3.8 * var(--u)); padding-block: 0; }
+  body.direct .apres .etiquette-bonne { display: none; }
+  body.direct .apres .choix .pourcent { font-size: calc(3 * var(--u)); }
+  /* La réponse sur sa ligne ; le petit mot, en très gros */
+  #q-dire p:has(+ p.mot) { font-size: .72em; }
   #q-dire { flex: 1; min-height: 0; overflow: hidden; }
   #q-dire p { margin: 0 0 .35em; line-height: 1.22; font-weight: 700; }
-  #q-dire p.attente { color: var(--doux); font-weight: 600; }
+  #q-dire p.attente, #parole p.attente { color: var(--doux); font-weight: 600; }
+  #parole p.attente { font-size: .75em; }
   body.direct .choix { flex: none; gap: calc(.6 * var(--u)); }
   body.direct .choix li { grid-template-columns: calc(3 * var(--u)) 1fr auto; min-height: calc(5.4 * var(--u)); padding: calc(.3 * var(--u)) calc(1.2 * var(--u)); }
   body.direct .lettre, body.direct .nom-choix { font-size: calc(2.7 * var(--u)); line-height: 1.12; }

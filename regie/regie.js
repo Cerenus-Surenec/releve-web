@@ -587,6 +587,11 @@ function paragraphe(s, classe = '') {
   return p;
 }
 
+/** Le petit mot, tel qu'il est écrit dans la base (les * restent des *) */
+function brut(s, classe = '') {
+  return el('p', { class: classe || 'mot', texte: insecable(s) });
+}
+
 /** Écrit les paragraphes, le plus gros possible sans dépasser leur place (max en « u ») */
 function ecrire(zone, boite, paragraphes, max) {
   const cle = JSON.stringify([paragraphes.map((p) => [p.textContent, p.className]), innerWidth, innerHeight, boite.clientHeight]);
@@ -614,12 +619,14 @@ function rendreScene(t, now) {
     const boite = $('parole');
     const zone = $('parole-texte');
     const marge = parseFloat(getComputedStyle(boite).paddingTop) * 2;
-    ecrire(zone, { clientHeight: boite.clientHeight - marge, clientWidth: zone.clientWidth }, s.parole.map((x) => paragraphe(x)), 4);
+    ecrire(zone, { clientHeight: boite.clientHeight - marge, clientWidth: zone.clientWidth }, [...(s.mot ? [brut(s.mot, 'attente')] : []), ...s.parole.map((x) => paragraphe(x))], 4);
   }
-  const dire = [s.dire && paragraphe(s.dire), s.attente && paragraphe(s.attente, 'attente'), s.annonce && paragraphe(s.annonce)].filter(Boolean);
-  $('q-haut').classList.toggle('apres', dire.length > 0);
+  // Pendant l'attente : la réponse, puis le petit mot, en très gros. Une fois le nombre final : le mot passe au second plan.
+  const fini = Boolean(s.annonce);
+  const dire = [fini && s.mot && brut(s.mot, 'attente'), s.dire && paragraphe(s.dire), !fini && !s.parole && s.mot && brut(s.mot), s.attente && paragraphe(s.attente, 'attente'), s.annonce && paragraphe(s.annonce)].filter(Boolean);
+  $('question').classList.toggle('apres', dire.length > 0);
   montrer($('q-dire'), dire.length > 0);
-  if (dire.length && !$('question').hidden) ecrire($('q-dire'), $('q-dire'), dire, 3);
+  if (dire.length && !$('question').hidden) ecrire($('q-dire'), $('q-dire'), dire, 4);
   // Le gros bouton : celui du serveur, ou un cran de la fin
   montrer($('gros-bouton-zone'), Boolean(s.consigne));
   if (s.bouton) {

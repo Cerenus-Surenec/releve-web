@@ -74,6 +74,25 @@ test('Fred : ses mots du conducteur, selon ce qui arrive', () => {
   assert.match(L.texteDevoilement(0, { numero: 4, debut: 612 })[2], /trophée/);
 });
 
+const MOT = 'Du 5 décembre au 6 janvier. Après ça, le bonhomme de neige prend ses vacances, lui aussi. Il les a méritées : debout dehors pendant un mois, sans jamais se plaindre du froid, sans café, avec une carotte à la place du nez. Respect.';
+test('le petit mot : seulement après les 10 secondes, celui de la question posée, et il reste jusqu\'à la suivante', () => {
+  const t = (rang, plus) => ({ etat: 'en_cours', question: q(rang, h, { mot: MOT, ...plus }), a_lire: { ...lire(rang + 1), mot: 'SECRET' }, questions: [{ rang: 9, texte: 'x', posee: false, mot: 'SECRET' }] });
+  for (const d of [-2500, 0, 5000, 9999]) assert.doesNotMatch(JSON.stringify(s(t(4), h + d)), /carotte|SECRET/, `${d} ms`);
+  const x = s(t(4), h + 10001);
+  assert.equal(x.mot, MOT);
+  assert.equal(x.attente, '', 'le mot remplace la phrase d\'attente');
+  assert.notEqual(s(t(4, { mot: null }), h + 10001).attente, '', 'sans mot : la phrase d\'attente');
+  for (const rang of [3, 11]) {
+    assert.equal(s(t(rang, { final: true }), h + 27e3).mot, MOT, `rang ${rang}`);
+    assert.equal(s(t(rang, { final: true }), h + 28e3).mot, '', 'puis il laisse la place au nombre');
+  }
+  assert.equal(s(t(3, { final: true }), h + 27e3).attente, '');
+  assert.match(s(t(3, { final: true }), h + 28e3).attente, /éliminé/);
+  assert.equal(s({ etat: 'en_cours', question: q(12, h, { mot: MOT, final: true }), a_lire: null, sans_faute: 9 }, h + 22e3).mot, MOT);
+  assert.doesNotMatch(JSON.stringify(s(t(4, { final: true }), h + 30e3)), /SECRET/);
+  assert.equal(s({ etat: 'en_cours', question: null, a_lire: { ...lire(1), mot: 'SECRET' } }, h).mot, '');
+});
+
 test('la fin : le film des gagnants seulement s\'il y en a, et « Terminer » 25 s après la fermeture', () => {
   const t = { etat: 'en_cours', question: q(12, h, { final: true, passent: 9 }), a_lire: null, sans_faute: 9 };
   assert.equal(s(t, h + 30e3).bouton.etape, 1);
@@ -110,6 +129,10 @@ test('l\'écran : tout tient sans défiler, à chaque moment, sur le MacBook Air
       ['3-lecture', { etat: 'en_cours', question: q(5, h), a_lire: lire(6) }, h + 3500],
       ['4-attente', { etat: 'en_cours', question: q(5, h, { passent: 1024 }), a_lire: lire(6) }, h + 13e3],
       ['5-nombre', { etat: 'en_cours', question: finale(3, { passent: 580 }), a_lire: lire(4) }, h + 30e3],
+      ['4b-mot', { etat: 'en_cours', question: q(5, h, { mot: MOT }), a_lire: lire(6) }, h + 13e3],
+      ['4c-mot-court', { etat: 'en_cours', question: q(5, h, { mot: 'Quatre soirs de suite. Après ça, je dors.' }), a_lire: lire(6) }, h + 13e3],
+      ['5b-mot-et-nombre', { etat: 'en_cours', question: finale(3, { passent: 580, mot: MOT }), a_lire: lire(4) }, h + 23e3],
+      ['7b-derniere-et-mot', { etat: 'en_cours', question: finale(11, { passent: 14, mot: MOT }), a_lire: lire(12) }, h + 23e3],
       ['6-zero', { etat: 'en_cours', question: finale(8, { passent: 0 }), a_lire: lire(9) }, h + 30e3],
       ['7-derniere', { etat: 'en_cours', question: finale(11, { passent: 14 }), a_lire: lire(12) }, h + 30e3],
       ['8-devoilement', { etat: 'en_cours', question: finale(12, { passent: 9 }), a_lire: null, sans_faute: 9 }, h + 30e3],
@@ -124,7 +147,7 @@ test('l\'écran : tout tient sans défiler, à chaque moment, sur le MacBook Air
         await p.click('#ouvrir-session');
         await p.waitForFunction(() => document.querySelector('#consigne')?.textContent);
         await p.waitForTimeout(300);
-        const attendu = { '2-lis': /^2$/, '3-lecture': /^[67]$/, '4-attente': /~1024/, '5-nombre': /^580/, '6-zero': /^0/ }[nom];
+        const attendu = { '2-lis': /^2$/, '3-lecture': /^[67]$/, '4-attente': /~1024/, '4b-mot': /~412/, '4c-mot-court': /~412/, '5b-mot-et-nombre': /^580/, '5-nombre': /^580/, '6-zero': /^0/ }[nom];
         if (attendu) assert.match(await p.evaluate(() => [...document.querySelectorAll('#q-rebours-chiffre, #q-decompte-chiffre, #q-nombre-n')].filter((e) => e.checkVisibility({ visibilityProperty: true })).map((e) => e.textContent).join('')), attendu, nom);
         else assert.equal(await p.isVisible('#parole'), true, nom);
         await p.screenshot({ path: join(CAPTURES, `6c-${nom}${court}.png`) });

@@ -750,7 +750,7 @@ export function barresPresence(parMinute, largeur, hauteur) {
 /** Les scènes d'OBS, avec les noms du studio (claude/studio-soiree.md) */
 export const SCENES_OBS = { salle: 'Salle d’attente', minute: 'Dernière minute', direct: 'Moi en direct', gagnants: 'Gagnants', fermeture: 'Fermeture' };
 /** La diffusion part 12 min avant ; « Dernière minute » 48,5 s avant l'heure ; Gagnants dure 24 s ; « Terminer » 25 s après Fermeture */
-export const TEMPS_SCENE = { diffusionAvantMs: 12 * 60000, minuteAvantMs: 48500, gagnantsMs: 24000, terminerApresMs: 25000 };
+export const TEMPS_SCENE = { diffusionAvantMs: 12 * 60000, minuteAvantMs: 48500, gagnantsMs: 24000, terminerApresMs: 25000, motMs: 18000 };
 
 const EN_LETTRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze'];
 export const enLettres = (n) => EN_LETTRES[n] ?? String(n);
@@ -852,6 +852,7 @@ const enSecondes = (ms) => Math.max(0, Math.ceil(ms / 1000));
  *              etapeFin (0 à 3), etapeDepuis (heure du serveur) }
  * Rend { parole: [paragraphes] | null, minuterie: '18 s' | null, dire, attente, consigne, agir, bouton | null }
  *   - parole : le texte de Fred prend la place de la question ;
+ *   - mot : le petit mot de Fred sur la réponse (9e passe du serveur) ; jamais avant la fin des 10 s, car il la révèle ;
  *   - dire, attente, puis annonce (le signal du bouton, toujours en dernier) : ce qu'il dit pendant que la question est là ;
  *   - agir : la personne en régie a quelque chose à faire maintenant (sinon, elle attend) ;
  *   - bouton : remplace le gros bouton ({ etape } : la page avance d'un cran ; { terminer } : la confirmation).
@@ -860,7 +861,7 @@ export function scene(t, maintenant, contexte) {
   const h = Date.parse(t.heure_prevue);
   const presents = t.salle?.presents ?? 0;
   const c = { ...contexte, presents, heure: h, debut: contexte.debut ?? presents };
-  const rien = { parole: null, minuterie: null, dire: '', attente: '', annonce: '', consigne: '', agir: false, bouton: null };
+  const rien = { parole: null, minuterie: null, dire: '', mot: '', attente: '', annonce: '', consigne: '', agir: false, bouton: null };
   const quand = (rang) => `Touche le bouton quand Fred dit « Question numéro ${enLettres(rang)} ».`;
 
   if (t.etat === 'prevue') {
@@ -898,15 +899,19 @@ export function scene(t, maintenant, contexte) {
   if (!q) return { ...rien, parole: texteOuverture(c), consigne: quand(1), agir: true };
   if (m === 'compte_a_rebours') return { ...rien, consigne: 'Rien à faire. Fred se prépare à lire.' };
   if (m === 'ouverte') return { ...rien, consigne: 'Rien à faire. Fred lit la question.' };
+  // Seulement celui de la question fermée ; jamais t.a_lire.mot ni ceux de la liste. Fred peut encore le lire quand le nombre
+  // final arrive : il reste alors, en premier et plus discret.
+  // Après MOT_MS (240 caractères dits à voix haute), il s'efface : le nombre et la suite reprennent toute la place.
+  const mot = maintenant < Date.parse(q.fermee_le) + TEMPS_SCENE.motMs ? (q.mot ?? '').trim() : '';
   if (m === 'fermee') {
-    return { ...rien, dire: `C’est terminé ! La bonne réponse… c’est la ${['A', 'B', 'C'][q.bonne - 1]} : ${q.choix[q.bonne - 1]} !`,
-             attente: PHRASES_ATTENTE[(q.rang - 1) % PHRASES_ATTENTE.length], consigne: 'Rien à faire. On attend les derniers téléphones.' };
+    return { ...rien, mot, dire: `C’est terminé ! La bonne réponse… c’est la ${['A', 'B', 'C'][q.bonne - 1]} : ${q.choix[q.bonne - 1]} !`,
+             attente: q.mot ? '' : PHRASES_ATTENTE[(q.rang - 1) % PHRASES_ATTENTE.length], consigne: 'Rien à faire. On attend les derniers téléphones.' };
   }
   if (!estDerniere(t)) {
     const suivante = q.rang + 1;
-    if (suivante === t.nb_questions) return { ...rien, parole: texteDerniere(suivante, q.passent, c.debut), consigne: quand(suivante), agir: true };
-    return { ...rien, dire: phraseNombre(q.passent, contexte.avant, q.rang), annonce: annonceQuestion(suivante),
-             attente: q.rang === 3 || q.rang === 8 ? T5 : '', consigne: quand(suivante), agir: true };
+    if (suivante === t.nb_questions) return { ...rien, mot, parole: texteDerniere(suivante, q.passent, c.debut), consigne: quand(suivante), agir: true };
+    return { ...rien, mot, dire: phraseNombre(q.passent, contexte.avant, q.rang), annonce: annonceQuestion(suivante),
+             attente: !mot && (q.rang === 3 || q.rang === 8) ? T5 : '', consigne: quand(suivante), agir: true };
   }
 
   // La fin : quatre crans, le même bouton
@@ -915,8 +920,8 @@ export function scene(t, maintenant, contexte) {
   switch (contexte.etapeFin ?? 0) {
     case 0:
       return sansFaute > 0
-        ? { ...rien, parole: texteDevoilement(sansFaute, c), consigne: `Après « Celle-là est pour toi » : « ${SCENES_OBS.gagnants} » dans OBS, puis touche le bouton.`, agir: true, bouton: { texte: 'Le film est parti', etape: 1, actif: true } }
-        : { ...rien, parole: texteDevoilement(0, c), consigne: 'Pas de film ce soir. Touche le bouton quand Fred a fini ce texte.', agir: true, bouton: { texte: 'La suite', etape: 2, actif: true } };
+        ? { ...rien, mot, parole: texteDevoilement(sansFaute, c), consigne: `Après « Celle-là est pour toi » : « ${SCENES_OBS.gagnants} » dans OBS, puis touche le bouton.`, agir: true, bouton: { texte: 'Le film est parti', etape: 1, actif: true } }
+        : { ...rien, mot, parole: texteDevoilement(0, c), consigne: 'Pas de film ce soir. Touche le bouton quand Fred a fini ce texte.', agir: true, bouton: { texte: 'La suite', etape: 2, actif: true } };
     case 1: {
       const reste = TEMPS_SCENE.gagnantsMs - depuis;
       return { ...rien, parole: texteFin(c), minuterie: reste > 0 ? `${enSecondes(reste)} s` : null,
